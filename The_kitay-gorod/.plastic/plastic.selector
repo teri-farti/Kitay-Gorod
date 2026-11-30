@@ -1,0 +1,4 @@
+repository "The kitay-gorod/The kitay-gorod@10171495078212@cloud"
+  path "/"
+    br "/main"
+    co "/main"
