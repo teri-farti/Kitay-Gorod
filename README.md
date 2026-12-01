@@ -1,9 +1,9 @@
 # Kitay-Gorod Simulator
 
-![Unity](https://shields.io)
-![C#](https://shields.io)
-![Python](https://shields.io)
-![Flask](https://shields.io)
+![Unity](https://img.shields.io/badge/Unity-000000?style=flat&logo=unity&logoColor=white)
+![Unity](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
+![Unity](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![Unity](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 
 **Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
 The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
