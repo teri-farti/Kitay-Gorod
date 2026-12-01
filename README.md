@@ -1,276 +1,137 @@
-# \# Kitay-Gorod Simulator
+# Kitay-Gorod Simulator
 
-# 
+![Unity](https://shields.io)
+![C#](https://shields.io)
+![Python](https://shields.io)
+![Flask](https://shields.io)
 
-# !\[Unity](https://shields.io)
+**Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
+The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
 
-# !\[C#](https://shields.io)
+---
 
-# !\[Python](https://shields.io)
+## Vision
 
-# !\[Flask](https://shields.io)
+The goal of this project is to explore and implement:
 
-# 
+- Decoupled client-server architecture for single-player games (Unity + local Python backend)
+- Procedural modular street and district generation
+- Dynamic obstacle and crowd spawning systems
+- Real-time JSON data exchange over local HTTP
+- Packaging a Python backend into a standalone executable integrated with a Unity build
 
-# \*\*Kitay-Gorod Simulator\*\* is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using \*\*Unity 6.3\*\* and \*\*Python 3.12\*\*.  
+This project is developed as an **engineering-focused pet project / portfolio project** by **tf_game**.
 
-# The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
+---
 
-# 
+## Core Features
 
-# \---
+### Gameplay & Mechanics
+- **Courier Movement:** Forward momentum, left/right lane dodging, jumping/rolling over low obstacles, and a cooldown-based dash ability
+- **Delivery Loop:** Timed runs from point A to point B where successful deliveries grant score multipliers and bonus time
+- **Dynamic Risk:** Collisions with obstacles reduce remaining time or knock the courier down; running out of time fails the order
 
-# 
+### World & Environment
+- **Stylized Kitay-Gorod Setting:** Narrow alleys, historic architecture, courtyards (dvor-kolodets), arches, summer cafe verandas, and crowded metro exits
+- **Modular Level Assembly:** Levels are constructed dynamically from pre-built 3D street prefabs (straight alleys, turns, intersections, archways, metro squares)
+- **Obstacles & Traffic:**
+  - *Static:* Parked cars, building walls, street barriers, cafe verandas
+  - *Dynamic:* Dense pedestrian crowds moving across or against the player, and active vehicle traffic at intersections
 
-# \## Vision
+---
 
-# 
+## System Architecture (Unity + Python)
 
-# The goal of this project is to explore and implement:
+The project separates visual presentation and physics from procedural generation logic:
 
-# 
+- **Unity 6.3 (Client):** Handles 3D rendering, lighting, physics, courier animations, collisions, camera control, UI, and instantiation of 3D prefabs based on server coordinates.
+- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server responsible for procedural block sequencing, difficulty scaling (crowd and traffic density), route calculation, and game economy.
+- **Communication:** Before a run starts, Unity sends an HTTP (`GET`/`POST`) request to `localhost` with current difficulty parameters. Python generates the level layout and returns it as a **JSON** payload.
+- **Deployment:** For release builds, the Python backend is compiled into a single standalone executable via **PyInstaller** and runs automatically in the background upon launching the game.
 
-# \- Decoupled client-server architecture for single-player games (Unity + local Python backend)
+---
 
-# \- Procedural modular street and district generation
+## Getting Started (Windows)
 
-# \- Dynamic obstacle and crowd spawning systems
+### Requirements
+- Windows 10 / 11
 
-# \- Real-time JSON data exchange over local HTTP
+### Development Setup
+1. **Backend (Python):**
+   - Navigate to the backend directory and install dependencies (`Flask`)
+   - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
+2. **Client (Unity):**
+   - Open the project folder in **Unity Hub** using **Unity 6.3**
+   - Load the main scene and press **Play** to fetch the generated level from the local server
 
-# \- Packaging a Python backend into a standalone executable integrated with a Unity build
+*(Standalone Windows build with bundled backend executable coming soon)*
 
-# 
+---
 
-# This project is developed as an \*\*engineering-focused pet project / portfolio project\*\* by \*\*tf\_game\*\*.
+## Technology Stack
 
-# 
+- **Game Engine:** Unity 6.3
+- **Client Logic:** C#
+- **Backend Language:** Python 3.12
+- **Local Web Server:** Flask 3.1
+- **Data Format:** JSON
+- **Bundling:** PyInstaller
+- **Platform:** Windows
+- **Version Control:** Git + GitHub
 
-# \---
+---
 
-# 
+## Roadmap
 
-# \## Core Features
+### Current MVP Goals
+- [x] Client-server communication architecture design
+- [ ] Basic 3D modular street prefabs using primitives (3–4 block types)
+- [ ] Basic third-person courier controller and camera setup
+- [ ] Static obstacles and simple moving pedestrian prototypes
+- [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
 
-# 
+### Planned Improvements
+- Detailed 3D environment models and stylized Kitay-Gorod architecture
+- Electric bicycle (e-bike) movement mode
+- Expanded procedural generation rules and difficulty curves
+- Background process management for the compiled `.exe` backend
+- Sound design, UI polish, and performance optimization
 
-# \### Gameplay \& Mechanics
+---
 
-# \- \*\*Courier Movement:\*\* Forward momentum, left/right lane dodging, jumping/rolling over low obstacles, and a cooldown-based dash ability
+## Project Status
 
-# \- \*\*Delivery Loop:\*\* Timed runs from point A to point B where successful deliveries grant score multipliers and bonus time
+Active development (MVP stage)  
+The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
 
-# \- \*\*Dynamic Risk:\*\* Collisions with obstacles reduce remaining time or knock the courier down; running out of time fails the order
+---
 
-# 
+## Support my projects
 
-# \### World \& Environment
+If you want to support the development, here are my crypto addresses:
 
-# \- \*\*Stylized Kitay-Gorod Setting:\*\* Narrow alleys, historic architecture, courtyards (dvor-kolodets), arches, summer cafe verandas, and crowded metro exits
+### 🌐 EVM (ETH / USDT / BNB / MATIC)
+0x7a6D3A943fb0b83aeF9adfA01899a175daecbBBF
 
-# \- \*\*Modular Level Assembly:\*\* Levels are constructed dynamically from pre-built 3D street prefabs (straight alleys, turns, intersections, archways, metro squares)
+### ⚡️ Solana
+3CAUvQYbE4kKQvaVErHvxBMPCxvvRYsYt4FpvdUZsYTq
 
-# \- \*\*Obstacles \& Traffic:\*\*
+### 🔵 TON
+UQDogqc3a9oA5nD5PUSBtkTqkOVMgHwLx5zGIYFQosZ68SBQ
 
-# &#x20; - \*Static:\* Parked cars, building walls, street barriers, cafe verandas
+### 🔺 TRON (TRC20)
+TM8YHpAs9HUFF6MAPvukdUxqax233nRBQZ
 
-# &#x20; - \*Dynamic:\* Dense pedestrian crowds moving across or against the player, and active vehicle traffic at intersections
+### ⭐️ Stellar (XLM)
+GAQJG6576Q6OR3HPB6JDFN4K7VF4QH5YBLM6MXKZEEWKLNO6LJ72BQAZ
 
-# 
+### ₿ Bitcoin
+bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq
 
-# \---
+---
 
-# 
+## Developer
 
-# \## System Architecture (Unity + Python)
-
-# 
-
-# The project separates visual presentation and physics from procedural generation logic:
-
-# 
-
-# \- \*\*Unity 6.3 (Client):\*\* Handles 3D rendering, lighting, physics, courier animations, collisions, camera control, UI, and instantiation of 3D prefabs based on server coordinates.
-
-# \- \*\*Python 3.12 + Flask 3.1 (Backend):\*\* Acts as a local HTTP server responsible for procedural block sequencing, difficulty scaling (crowd and traffic density), route calculation, and game economy.
-
-# \- \*\*Communication:\*\* Before a run starts, Unity sends an HTTP (`GET`/`POST`) request to `localhost` with current difficulty parameters. Python generates the level layout and returns it as a \*\*JSON\*\* payload.
-
-# \- \*\*Deployment:\*\* For release builds, the Python backend is compiled into a single standalone executable via \*\*PyInstaller\*\* and runs automatically in the background upon launching the game.
-
-# 
-
-# \---
-
-# 
-
-# \## Getting Started (Windows)
-
-# 
-
-# \### Requirements
-
-# \- Windows 10 / 11
-
-# 
-
-# \### Development Setup
-
-# 1\. \*\*Backend (Python):\*\*
-
-# &#x20;  - Navigate to the backend directory and install dependencies (`Flask`)
-
-# &#x20;  - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
-
-# 2\. \*\*Client (Unity):\*\*
-
-# &#x20;  - Open the project folder in \*\*Unity Hub\*\* using \*\*Unity 6.3\*\*
-
-# &#x20;  - Load the main scene and press \*\*Play\*\* to fetch the generated level from the local server
-
-# 
-
-# \*(Standalone Windows build with bundled backend executable coming soon)\*
-
-# 
-
-# \---
-
-# 
-
-# \## Technology Stack
-
-# 
-
-# \- \*\*Game Engine:\*\* Unity 6.3
-
-# \- \*\*Client Logic:\*\* C#
-
-# \- \*\*Backend Language:\*\* Python 3.12
-
-# \- \*\*Local Web Server:\*\* Flask 3.1
-
-# \- \*\*Data Format:\*\* JSON
-
-# \- \*\*Bundling:\*\* PyInstaller
-
-# \- \*\*Platform:\*\* Windows
-
-# \- \*\*Version Control:\*\* Git + GitHub
-
-# 
-
-# \---
-
-# 
-
-# \## Roadmap
-
-# 
-
-# \### Current MVP Goals
-
-# \- \[x] Client-server communication architecture design
-
-# \- \[ ] Basic 3D modular street prefabs using primitives (3–4 block types)
-
-# \- \[ ] Basic third-person courier controller and camera setup
-
-# \- \[ ] Static obstacles and simple moving pedestrian prototypes
-
-# \- \[ ] Local Flask server generating a 10-block JSON route for initial scene assembly
-
-# 
-
-# \### Planned Improvements
-
-# \- Detailed 3D environment models and stylized Kitay-Gorod architecture
-
-# \- Electric bicycle (e-bike) movement mode
-
-# \- Expanded procedural generation rules and difficulty curves
-
-# \- Background process management for the compiled `.exe` backend
-
-# \- Sound design, UI polish, and performance optimization
-
-# 
-
-# \---
-
-# 
-
-# \## Project Status
-
-# 
-
-# Active development (MVP stage)  
-
-# The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
-
-# 
-
-# \---
-
-# 
-
-# \## Support my projects
-
-# 
-
-# If you want to support the development, here are my crypto addresses:
-
-# 
-
-# \### 🌐 EVM (ETH / USDT / BNB / MATIC)
-
-# 0x7a6D3A943fb0b83aeF9adfA01899a175daecbBBF
-
-# 
-
-# \### ⚡️ Solana
-
-# 3CAUvQYbE4kKQvaVErHvxBMPCxvvRYsYt4FpvdUZsYTq
-
-# 
-
-# \### 🔵 TON
-
-# UQDogqc3a9oA5nD5PUSBtkTqkOVMgHwLx5zGIYFQosZ68SBQ
-
-# 
-
-# \### 🔺 TRON (TRC20)
-
-# TM8YHpAs9HUFF6MAPvukdUxqax233nRBQZ
-
-# 
-
-# \### ⭐️ Stellar (XLM)
-
-# GAQJG6576Q6OR3HPB6JDFN4K7VF4QH5YBLM6MXKZEEWKLNO6LJ72BQAZ
-
-# 
-
-# \### ₿ Bitcoin
-
-# bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq
-
-# 
-
-# \---
-
-# 
-
-# \## Developer
-
-# 
-
-# \*\*teri-farti - tf\_game\*\*  
-
-# Website: https://teri-farti.github.io/tf\_game\_page/  
-
-# GitHub: https://github.com/teri-farti
-
-
-
+**teri-farti - tf_game**  
+Website: https://teri-farti.github.io/tf_game_page/  
+GitHub: https://github.com/teri-farti
