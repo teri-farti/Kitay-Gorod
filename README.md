@@ -97,8 +97,8 @@ The project separates visual presentation and physics from procedural generation
 
 ### Current MVP Goals
 - [x] Client-server communication architecture design
-- [ ] Basic 3D modular street prefabs using primitives (3–4 block types)
-- [ ] Basic third-person courier controller and camera setup
+- [X] Basic 3D modular street prefabs using primitives (3–4 block types)
+- [X] Basic third-person courier controller and camera setup
 - [ ] Static obstacles and simple moving pedestrian prototypes
 - [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
 
