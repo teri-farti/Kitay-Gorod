@@ -1,11 +1,11 @@
 # Kitay-Gorod Simulator
 
-![Unity](https://img.shields.io/badge/Unity-6.3-000000?style=flat&logo=unity&logoColor=white)
+![Unity](https://img.shields.io/badge/Unity-000000?style=flat&logo=unity&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=flat&logo=flask&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
-![Status](https://img.shields.io/badge/Status-MVP%20Stage-orange?style=flat)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
+![MVP](https://img.shields.io/badge/MVP%20Stage-orange?style=flat)
 
 **Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
 The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
@@ -72,12 +72,12 @@ The project separates visual presentation and physics from procedural generation
 
 ## Technology Stack
 
-![Unity](https://img.shields.io/badge/Unity-6.3-000000?style=flat&logo=unity&logoColor=white)
+![Unity 6.3](https://img.shields.io/badge/Unity%206.3-000000?style=flat&logo=unity&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=flat&logo=flask&logoColor=white)
-![JSON](https://img.shields.io/badge/JSON-000000?style=flat&logo=json&logoColor=white)
-![PyInstaller](https://img.shields.io/badge/PyInstaller-Standalone%20EXE-3776AB?style=flat&logo=python&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?style=flat&logo=python&logoColor=white)
+![Flask 3.1](https://img.shields.io/badge/Flask%203.1-000000?style=flat&logo=flask&logoColor=white)
+![JSON](https://img.shields.io/badge/JSON-292929?style=flat&logo=json&logoColor=white)
+![PyInstaller](https://img.shields.io/badge/PyInstaller-3776AB?style=flat&logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=flat&logo=git&logoColor=white)
 ![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)
@@ -97,8 +97,8 @@ The project separates visual presentation and physics from procedural generation
 
 ### Current MVP Goals
 - [x] Client-server communication architecture design
-- [x] Basic 3D modular street prefabs using primitives (3–4 block types)
-- [x] Basic third-person courier controller and camera setup
+- [ ] Basic 3D modular street prefabs using primitives (3–4 block types)
+- [ ] Basic third-person courier controller and camera setup
 - [ ] Static obstacles and simple moving pedestrian prototypes
 - [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
 
@@ -113,7 +113,7 @@ The project separates visual presentation and physics from procedural generation
 
 ## Project Status
 
-![Status](https://img.shields.io/badge/Status-Active%20Development%20(MVP)-orange?style=flat)
+![Active Development](https://img.shields.io/badge/Active%20Development%20(MVP)-orange?style=flat)
 
 The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
 
@@ -123,22 +123,22 @@ The project is currently in early active development, focusing on core movement 
 
 If you want to support the development, here are my crypto addresses:
 
-![EVM](https://img.shields.io/badge/EVM-ETH%20%7C%20USDT%20%7C%20BNB%20%7C%20MATIC-627EEA?style=flat&logo=ethereum&logoColor=white)  
+![EVM](https://img.shields.io/badge/EVM%20(ETH%20%7C%20USDT%20%7C%20BNB%20%7C%20MATIC)-627EEA?style=flat&logo=ethereum&logoColor=white)  
 `0x7a6D3A943fb0b83aeF9adfA01899a175daecbBBF`
 
-![Solana](https://img.shields.io/badge/Solana-SOL-9945FF?style=flat&logo=solana&logoColor=white)  
+![Solana](https://img.shields.io/badge/Solana%20(SOL)-9945FF?style=flat&logo=solana&logoColor=white)  
 `3CAUvQYbE4kKQvaVErHvxBMPCxvvRYsYt4FpvdUZsYTq`
 
-![TON](https://img.shields.io/badge/TON-The%20Open%20Network-0098EA?style=flat&logo=ton&logoColor=white)  
+![TON](https://img.shields.io/badge/TON-0098EA?style=flat&logo=ton&logoColor=white)  
 `UQDogqc3a9oA5nD5PUSBtkTqkOVMgHwLx5zGIYFQosZ68SBQ`
 
-![TRON](https://img.shields.io/badge/TRON-TRC20-EF0027?style=flat&logo=tron&logoColor=white)  
+![TRON](https://img.shields.io/badge/TRON%20(TRC20)-EF0027?style=flat&logo=tron&logoColor=white)  
 `TM8YHpAs9HUFF6MAPvukdUxqax233nRBQZ`
 
-![Stellar](https://img.shields.io/badge/Stellar-XLM-000000?style=flat&logo=stellar&logoColor=white)  
+![Stellar](https://img.shields.io/badge/Stellar%20(XLM)-000000?style=flat&logo=stellar&logoColor=white)  
 `GAQJG6576Q6OR3HPB6JDFN4K7VF4QH5YBLM6MXKZEEWKLNO6LJ72BQAZ`
 
-![Bitcoin](https://img.shields.io/badge/Bitcoin-BTC-F7931A?style=flat&logo=bitcoin&logoColor=white)  
+![Bitcoin](https://img.shields.io/badge/Bitcoin%20(BTC)-F7931A?style=flat&logo=bitcoin&logoColor=white)  
 `bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq`
 
 ---
@@ -147,5 +147,5 @@ If you want to support the development, here are my crypto addresses:
 
 **teri-farti — tf_game**
 
-[![Website](https://img.shields.io/badge/Website-tf__game-000000?style=flat&logo=googlechrome&logoColor=white)](https://teri-farti.github.io/tf_game_page/)
-[![GitHub](https://img.shields.io/badge/GitHub-teri--farti-181717?style=flat&logo=github&logoColor=white)](https://github.com/teri-farti)
+[![Website](https://img.shields.io/badge/Website-000000?style=flat&logo=googlechrome&logoColor=white)](https://teri-farti.github.io/tf_game_page/)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/teri-farti)
