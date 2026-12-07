@@ -1,9 +1,11 @@
 # Kitay-Gorod Simulator
 
-![Unity](https://img.shields.io/badge/Unity-000000?style=flat&logo=unity&logoColor=white)
-![Unity](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
-![Unity](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
-![Unity](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
+![Unity](https://img.shields.io/badge/Unity-6.3-000000?style=flat&logo=unity&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=flat&logo=flask&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
+![Status](https://img.shields.io/badge/Status-MVP%20Stage-orange?style=flat)
 
 **Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
 The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
@@ -70,6 +72,16 @@ The project separates visual presentation and physics from procedural generation
 
 ## Technology Stack
 
+![Unity](https://img.shields.io/badge/Unity-6.3-000000?style=flat&logo=unity&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=flat&logo=flask&logoColor=white)
+![JSON](https://img.shields.io/badge/JSON-000000?style=flat&logo=json&logoColor=white)
+![PyInstaller](https://img.shields.io/badge/PyInstaller-Standalone%20EXE-3776AB?style=flat&logo=python&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
+![Git](https://img.shields.io/badge/Git-F05032?style=flat&logo=git&logoColor=white)
+![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)
+
 - **Game Engine:** Unity 6.3
 - **Client Logic:** C#
 - **Backend Language:** Python 3.12
@@ -85,8 +97,8 @@ The project separates visual presentation and physics from procedural generation
 
 ### Current MVP Goals
 - [x] Client-server communication architecture design
-- [ ] Basic 3D modular street prefabs using primitives (3–4 block types)
-- [ ] Basic third-person courier controller and camera setup
+- [x] Basic 3D modular street prefabs using primitives (3–4 block types)
+- [x] Basic third-person courier controller and camera setup
 - [ ] Static obstacles and simple moving pedestrian prototypes
 - [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
 
@@ -101,7 +113,8 @@ The project separates visual presentation and physics from procedural generation
 
 ## Project Status
 
-Active development (MVP stage)  
+![Status](https://img.shields.io/badge/Status-Active%20Development%20(MVP)-orange?style=flat)
+
 The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
 
 ---
