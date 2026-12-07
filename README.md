@@ -22,16 +22,16 @@ The goal of this project is to explore and implement:
 - Real-time JSON data exchange over local HTTP
 - Packaging a Python backend into a standalone executable integrated with a Unity build
 
-This project is developed as an **engineering-focused pet project / portfolio project** by **tf_game**.
+This project is developed as an **pet project / portfolio project** by **tf_game**.
 
 ---
 
 ## Core Features
 
 ### Gameplay & Mechanics
-- **Courier Movement:** Forward momentum, left/right lane dodging, jumping/rolling over low obstacles, and a cooldown-based dash ability
-- **Delivery Loop:** Timed runs from point A to point B where successful deliveries grant score multipliers and bonus time
-- **Dynamic Risk:** Collisions with obstacles reduce remaining time or knock the courier down; running out of time fails the order
+- **Courier Movement:** Forward momentum, left/right lane dodging, jumping over low obstacles, and a cooldown-based dash ability
+- **Delivery Loop:** Timed runs from Spar to point B where successful deliveries grant score multipliers and bonus time
+- **Dynamic Risk:** Collisions with obstacles knock the courier down; running out of time fails the order
 
 ### World & Environment
 - **Stylized Kitay-Gorod Setting:** Narrow alleys, historic architecture, courtyards (dvor-kolodets), arches, summer cafe verandas, and crowded metro exits
