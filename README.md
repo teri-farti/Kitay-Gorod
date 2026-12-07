@@ -1,53 +1,108 @@
-## tf_game — Official Website
+# Kitay-Gorod Simulator
 
-[![Live Site](https://img.shields.io/website?url=https%3A%2F%2Fteri-farti.github.io%2Ftf_game_page%2F&style=flat&logo=githubpages&logoColor=white&label=Live%20Site)](https://teri-farti.github.io/tf_game_page/)
-[![GitHub last commit](https://img.shields.io/github/last-commit/teri-farti/tf_game_page?style=flat&logo=github&logoColor=white)](https://github.com/teri-farti/tf_game_page)
-![Languages](https://img.shields.io/badge/Languages-RU%20%7C%20EN-2ea44f?style=flat)
-![Dependencies](https://img.shields.io/badge/Dependencies-Zero-blue?style=flat)
+![Unity](https://img.shields.io/badge/Unity-000000?style=flat&logo=unity&logoColor=white)
+![Unity](https://img.shields.io/badge/C%23-239120?style=flat&logo=csharp&logoColor=white)
+![Unity](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![Unity](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 
-The tf_game website is the official project portfolio of the independent studio **teri farti**.
-
-The platform provides an overview of released products, titles currently in development, and includes a set of interactive interface components such as 3D card transformations, neon‑style visual effects, a dynamic background, and bilingual support (RU/EN).
-
-All interface elements are implemented using native web technologies without external frameworks or libraries.
+**Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
+The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
 
 ---
 
-## Key Features
+## Vision
 
-- Minimalistic neon‑themed interface
-- Animated background rendered via Canvas
-- Interactive project cards with 3D tilt, glare, and dynamic lighting
-- Dual‑language support (Russian / English)
-- Animated logo (pulse, glitch, scan‑line effects)
-- JSON‑based project configuration for simplified maintenance
-- Fully responsive layout for desktop and mobile devices
+The goal of this project is to explore and implement:
 
----
+- Decoupled client-server architecture for single-player games (Unity + local Python backend)
+- Procedural modular street and district generation
+- Dynamic obstacle and crowd spawning systems
+- Real-time JSON data exchange over local HTTP
+- Packaging a Python backend into a standalone executable integrated with a Unity build
 
-## Technologies Used
-
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=flat&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat&logo=javascript&logoColor=black)
-![JSON](https://img.shields.io/badge/JSON-000000?style=flat&logo=json&logoColor=white)
-
-- **HTML5**
-- **CSS3** (animations, effects, 3D transforms)
-- **Vanilla JavaScript**
-- **Canvas API** for background rendering
+This project is developed as an **engineering-focused pet project / portfolio project** by **tf_game**.
 
 ---
 
-## Localization
+## Core Features
 
-The website supports two languages: Russian and English.
+### Gameplay & Mechanics
+- **Courier Movement:** Forward momentum, left/right lane dodging, jumping/rolling over low obstacles, and a cooldown-based dash ability
+- **Delivery Loop:** Timed runs from point A to point B where successful deliveries grant score multipliers and bonus time
+- **Dynamic Risk:** Collisions with obstacles reduce remaining time or knock the courier down; running out of time fails the order
 
-The language toggle updates:
+### World & Environment
+- **Stylized Kitay-Gorod Setting:** Narrow alleys, historic architecture, courtyards (dvor-kolodets), arches, summer cafe verandas, and crowded metro exits
+- **Modular Level Assembly:** Levels are constructed dynamically from pre-built 3D street prefabs (straight alleys, turns, intersections, archways, metro squares)
+- **Obstacles & Traffic:**
+  - *Static:* Parked cars, building walls, street barriers, cafe verandas
+  - *Dynamic:* Dense pedestrian crowds moving across or against the player, and active vehicle traffic at intersections
 
-- section titles
-- project descriptions
-- interface labels
+---
+
+## System Architecture (Unity + Python)
+
+The project separates visual presentation and physics from procedural generation logic:
+
+- **Unity 6.3 (Client):** Handles 3D rendering, lighting, physics, courier animations, collisions, camera control, UI, and instantiation of 3D prefabs based on server coordinates.
+- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server responsible for procedural block sequencing, difficulty scaling (crowd and traffic density), route calculation, and game economy.
+- **Communication:** Before a run starts, Unity sends an HTTP (`GET`/`POST`) request to `localhost` with current difficulty parameters. Python generates the level layout and returns it as a **JSON** payload.
+- **Deployment:** For release builds, the Python backend is compiled into a single standalone executable via **PyInstaller** and runs automatically in the background upon launching the game.
+
+---
+
+## Getting Started (Windows)
+
+### Requirements
+- Windows 10 / 11
+
+### Development Setup
+1. **Backend (Python):**
+   - Navigate to the backend directory and install dependencies (`Flask`)
+   - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
+2. **Client (Unity):**
+   - Open the project folder in **Unity Hub** using **Unity 6.3**
+   - Load the main scene and press **Play** to fetch the generated level from the local server
+
+*(Standalone Windows build with bundled backend executable coming soon)*
+
+---
+
+## Technology Stack
+
+- **Game Engine:** Unity 6.3
+- **Client Logic:** C#
+- **Backend Language:** Python 3.12
+- **Local Web Server:** Flask 3.1
+- **Data Format:** JSON
+- **Bundling:** PyInstaller
+- **Platform:** Windows
+- **Version Control:** Git + GitHub
+
+---
+
+## Roadmap
+
+### Current MVP Goals
+- [x] Client-server communication architecture design
+- [ ] Basic 3D modular street prefabs using primitives (3–4 block types)
+- [ ] Basic third-person courier controller and camera setup
+- [ ] Static obstacles and simple moving pedestrian prototypes
+- [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
+
+### Planned Improvements
+- Detailed 3D environment models and stylized Kitay-Gorod architecture
+- Electric bicycle (e-bike) movement mode
+- Expanded procedural generation rules and difficulty curves
+- Background process management for the compiled `.exe` backend
+- Sound design, UI polish, and performance optimization
+
+---
+
+## Project Status
+
+Active development (MVP stage)  
+The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
 
 ---
 
@@ -56,28 +111,27 @@ The language toggle updates:
 If you want to support the development, here are my crypto addresses:
 
 ### 🌐 EVM (ETH / USDT / BNB / MATIC)
-`0x7a6D3A943fb0b83aeF9adfA01899a175daecbBBF`
+0x7a6D3A943fb0b83aeF9adfA01899a175daecbBBF
 
 ### ⚡️ Solana
-`3CAUvQYbE4kKQvaVErHvxBMPCxvvRYsYt4FpvdUZsYTq`
+3CAUvQYbE4kKQvaVErHvxBMPCxvvRYsYt4FpvdUZsYTq
 
 ### 🔵 TON
-`UQDogqc3a9oA5nD5PUSBtkTqkOVMgHwLx5zGIYFQosZ68SBQ`
+UQDogqc3a9oA5nD5PUSBtkTqkOVMgHwLx5zGIYFQosZ68SBQ
 
 ### 🔺 TRON (TRC20)
-`TM8YHpAs9HUFF6MAPvukdUxqax233nRBQZ`
+TM8YHpAs9HUFF6MAPvukdUxqax233nRBQZ
 
 ### ⭐️ Stellar (XLM)
-`GAQJG6576Q6OR3HPB6JDFN4K7VF4QH5YBLM6MXKZEEWKLNO6LJ72BQAZ`
+GAQJG6576Q6OR3HPB6JDFN4K7VF4QH5YBLM6MXKZEEWKLNO6LJ72BQAZ
 
 ### ₿ Bitcoin
-`bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq`
+bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq
 
 ---
 
 ## Developer
 
-**teri-farti — tf_game**
-
-[![Website](https://img.shields.io/badge/Website-tf__game-000000?style=flat&logo=googlechrome&logoColor=white)](https://teri-farti.github.io/tf_game_page/)
-[![GitHub](https://img.shields.io/badge/GitHub-teri--farti-181717?style=flat&logo=github&logoColor=white)](https://github.com/teri-farti)
+**teri-farti - tf_game**  
+Website: https://teri-farti.github.io/tf_game_page/  
+GitHub: https://github.com/teri-farti
