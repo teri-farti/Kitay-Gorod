@@ -4,6 +4,12 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
+    public GameManager gameManager; 
+
+    [Header("Time")]
+    private float nextCollisionTime = 0f; 
+    public float collisionCooldown = 1.5f; 
+
     [Header("Movement")]
     public float forwardSpeed = 12f;
     public float reverseSpeed = 3f;
@@ -44,6 +50,7 @@ public class PlayerController : MonoBehaviour
             cooldownTimer -= deltaTime;
 
         bool grounded = controller.isGrounded;
+        grounded = true;
 
         if (grounded && verticalVelocity < 0f)
             verticalVelocity = -2f;
@@ -119,4 +126,24 @@ public class PlayerController : MonoBehaviour
             dashTimer = dashDuration;
         }
     }
+    void OnControllerColliderHit(ControllerColliderHit hit) 
+{
+    if (!hit.collider.CompareTag("Obstacle")) 
+    {
+        return; 
+    }
+
+    if (Time.time < nextCollisionTime) 
+    {
+        return; 
+    }
+
+    if (gameManager != null) 
+    {
+        gameManager.ApplyPenalty(); 
+    }
+
+    nextCollisionTime = Time.time + collisionCooldown; 
+}
+
 }
