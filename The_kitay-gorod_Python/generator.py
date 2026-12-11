@@ -7,6 +7,7 @@ BLOCK_TYPES = [
 
 BLOCK_LENGTH = 50
 
+
 SPAWN_POINTS = [
     {"pos": (-239.75, 0.3, 97.94044),    "rot": (0, -15.111, 0)},
     {"pos": (-316.9, 0.3, 20.71),       "rot": (0, -9.748, 0)},
@@ -98,43 +99,30 @@ KITAY_GOROD_STREETS = {
 }
 
 
-def build_route_addresses():
-    num_streets = random.choice([2, 3])
-    if num_streets == 3:
-        counts = [5, 5, 5]
-    else:
-        first = random.randint(5, 10)
-        second = random.randint(5, min(10, 15 - first))
-        counts = [first, second]
-
-    chosen_streets = random.sample(list(KITAY_GOROD_STREETS.keys()), num_streets)
+def build_single_street_addresses(street_name):
+    all_houses = KITAY_GOROD_STREETS[street_name]
+    house_count = min(len(all_houses), random.randint(8, 12))
+    selected_houses = all_houses[:house_count]
 
     addresses = []
-    streets_info = []
-
-    for street_name, house_count in zip(chosen_streets, counts):
-        all_houses = KITAY_GOROD_STREETS[street_name]
-        start_idx = random.randint(0, len(all_houses) - house_count)
-        selected_houses = all_houses[start_idx : start_idx + house_count]
-
-        streets_info.append({
+    for house in selected_houses:
+        addresses.append({
             "street": street_name,
-            "houses_count": house_count
+            "house": house,
+            "address": f"{street_name}, {house}"
         })
 
-        for house in selected_houses:
-            addresses.append({
-                "street": street_name,
-                "house": house,
-                "address": f"{street_name}, {house}"
-            })
+    streets_info = [{
+        "street": street_name,
+        "houses_count": house_count
+    }]
 
     return addresses, streets_info
 
 
-def generate_route(start_pos, rotation):
+def generate_route(start_pos, rotation, street_name):
     route = []
-    addresses, streets_info = build_route_addresses()
+    addresses, streets_info = build_single_street_addresses(street_name)
     count = len(addresses)
 
     start_x, start_y, start_z = start_pos
@@ -176,8 +164,12 @@ def generate_route(start_pos, rotation):
 
 def generate_all_routes():
     routes = []
+    street_names = list(KITAY_GOROD_STREETS.keys())
+    random.shuffle(street_names)
+
     for idx, point in enumerate(SPAWN_POINTS, start=1):
-        blocks, streets_info = generate_route(point["pos"], point["rot"])
+        street_name = street_names[(idx - 1) % len(street_names)]
+        blocks, streets_info = generate_route(point["pos"], point["rot"], street_name)
         routes.append({
             "route_id": idx,
             "streets": streets_info,

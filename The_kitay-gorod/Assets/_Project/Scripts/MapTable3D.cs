@@ -1,25 +1,61 @@
 using System.Collections.Generic;
 using UnityEngine;
+using TMPro;
 
 public class MapTable3D : MonoBehaviour
 {
     public Transform mapOrigin;
-    public float mapSize = 2.0f;
-    public float heightOffset = 0.08f;
+    public float mapSize = 4.8f;
+    public float wallOffset = 0.06f;
+    public bool invertFacing = false;
     public Material roadMaterial;
 
     private GameObject mapHolder;
+    private bool facingLocked = false;
+    private Vector3 cachedFaceDir = Vector3.forward;
 
-    public void Build3DMap(SingleRouteData[] routes)
+    private class StreetSegment
+    {
+        public string name;
+        public List<Vector3> points = new List<Vector3>();
+    }
+
+    public void Build3DMap(SingleRouteData[] routes, Vector3? targetWorldPos = null)
     {
         if (routes == null) return;
 
         Transform origin = mapOrigin != null ? mapOrigin : transform;
 
         if (mapHolder != null) Destroy(mapHolder);
-        mapHolder = new GameObject("MiniMap3D_Container");
+        mapHolder = new GameObject("WallMap3D_Container");
         mapHolder.transform.SetParent(origin, false);
-        mapHolder.transform.localPosition = Vector3.up * heightOffset;
+
+        if (!facingLocked)
+        {
+            Vector3 faceDir = Vector3.forward;
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+            {
+                Vector3 toPlayer = player.transform.position - origin.position;
+                faceDir = Vector3.Dot(origin.forward, toPlayer) > 0f ? Vector3.forward : Vector3.back;
+            }
+            if (invertFacing) faceDir = -faceDir;
+
+            cachedFaceDir = faceDir;
+            facingLocked = true;
+        }
+
+        mapHolder.transform.localPosition = cachedFaceDir * wallOffset;
+        mapHolder.transform.localRotation = cachedFaceDir == Vector3.back
+            ? Quaternion.Euler(0f, 0f, 0f)
+            : Quaternion.Euler(0f, 180f, 0f);
+
+        GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(board.GetComponent<Collider>());
+        board.transform.SetParent(mapHolder.transform, false);
+        board.transform.localPosition = new Vector3(0f, 0f, 0.02f);
+        board.transform.localScale = new Vector3(mapSize * 1.35f, mapSize * 1.35f, 0.02f);
+        board.GetComponent<Renderer>().material = CreateMat(new Color(0.1f, 0.11f, 0.14f));
 
         float minX = float.MaxValue, maxX = float.MinValue;
         float minZ = float.MaxValue, maxZ = float.MinValue;
@@ -43,75 +79,159 @@ public class MapTable3D : MonoBehaviour
         float centerX = (minX + maxX) * 0.5f;
         float centerZ = (minZ + maxZ) * 0.5f;
         float span = Mathf.Max(maxX - minX, maxZ - minZ, 1f);
-        float scale = mapSize / span;
+        float scale = (mapSize * 0.82f) / span;
 
-        Font defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (defaultFont == null) defaultFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        Material defaultRoadMat = roadMaterial != null ? roadMaterial : CreateMat(new Color(0.28f, 0.31f, 0.38f));
+        Material endMat = CreateMat(new Color(0.85f, 0.25f, 0.25f));
+        Material targetMat = CreateMat(new Color(0.15f, 1f, 0.3f));
 
-        Dictionary<string, List<Vector3>> streetPositions = new Dictionary<string, List<Vector3>>();
+        List<StreetSegment> segments = new List<StreetSegment>();
+        bool targetHighlighted = false;
 
         foreach (var route in routes)
         {
             if (route.blocks == null) continue;
 
+            StreetSegment currentSeg = null;
+
             foreach (var block in route.blocks)
             {
-                Vector3 localPos = new Vector3((block.x - centerX) * scale, 0f, (block.z - centerZ) * scale);
+                Vector3 localPos = new Vector3((block.x - centerX) * scale, (block.z - centerZ) * scale, -0.015f);
 
                 GameObject node = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(node.GetComponent<Collider>());
                 node.transform.SetParent(mapHolder.transform, false);
                 node.transform.localPosition = localPos;
-                float blockScale = Mathf.Clamp(10f * scale, 0.03f, 0.25f);
-                node.transform.localScale = new Vector3(blockScale, 0.025f, blockScale);
 
-                if (roadMaterial != null)
+                float blockWidth = Mathf.Clamp(13f * scale, 0.032f, 0.1f);
+
+                bool isTarget = false;
+                if (!targetHighlighted && targetWorldPos.HasValue && block.type != "end")
                 {
-                    node.GetComponent<Renderer>().material = roadMaterial;
+                    float dx = block.x - targetWorldPos.Value.x;
+                    float dz = block.z - targetWorldPos.Value.z;
+                    if ((dx * dx + dz * dz) < 4f)
+                    {
+                        isTarget = true;
+                        targetHighlighted = true;
+                    }
+                }
+
+                if (isTarget)
+                {
+                    node.transform.localPosition = new Vector3(localPos.x, localPos.y, -0.035f);
+                    node.transform.localScale = new Vector3(blockWidth * 2.1f, blockWidth * 2.1f, 0.06f);
+                    node.GetComponent<Renderer>().material = targetMat;
+                }
+                else if (block.type == "end")
+                {
+                    node.transform.localScale = new Vector3(blockWidth * 1.15f, blockWidth * 1.15f, 0.03f);
+                    node.GetComponent<Renderer>().material = endMat;
                 }
                 else
                 {
-                    Material mat = new Material(Shader.Find("Standard"));
-                    mat.color = block.type == "end" ? Color.red : new Color(0.18f, 0.18f, 0.22f);
-                    node.GetComponent<Renderer>().material = mat;
+                    node.transform.localScale = new Vector3(blockWidth, blockWidth, 0.025f);
+                    node.GetComponent<Renderer>().material = defaultRoadMat;
                 }
 
-                if (!string.IsNullOrEmpty(block.street))
+                if (!string.IsNullOrEmpty(block.street) && block.type != "end")
                 {
-                    if (!streetPositions.ContainsKey(block.street))
-                        streetPositions[block.street] = new List<Vector3>();
-                    streetPositions[block.street].Add(localPos);
+                    if (currentSeg == null || currentSeg.name != block.street)
+                    {
+                        currentSeg = new StreetSegment { name = block.street };
+                        segments.Add(currentSeg);
+                    }
+                    currentSeg.points.Add(localPos);
                 }
             }
         }
 
-        foreach (var kvp in streetPositions)
-        {
-            Vector3 avgPos = Vector3.zero;
-            foreach (var p in kvp.Value) avgPos += p;
-            avgPos /= kvp.Value.Count;
+        List<Vector2> placedLabels = new List<Vector2>();
 
-            CreateStreetLabel(kvp.Key, avgPos + Vector3.up * 0.06f, defaultFont);
+        for (int i = 0; i < segments.Count; i++)
+        {
+            var seg = segments[i];
+            if (seg.points.Count == 0) continue;
+
+            Vector3 first = seg.points[0];
+            Vector3 last = seg.points[seg.points.Count - 1];
+            Vector3 rayDir = (last - first).normalized;
+
+            float angleZ = 0f;
+            if ((last - first).sqrMagnitude > 0.00001f)
+            {
+                angleZ = Mathf.Atan2(rayDir.y, rayDir.x) * Mathf.Rad2Deg;
+                if (angleZ > 90f) angleZ -= 180f;
+                if (angleZ < -90f) angleZ += 180f;
+            }
+
+            Vector3 candidate = Vector3.Lerp(first, last, 0.55f);
+
+            bool tooCloseToNeighbor = false;
+            foreach (var p in placedLabels)
+            {
+                if (Vector2.Distance(new Vector2(candidate.x, candidate.y), p) < 0.22f)
+                {
+                    tooCloseToNeighbor = true;
+                    break;
+                }
+            }
+
+            if (tooCloseToNeighbor)
+            {
+                Vector3 tipCandidate = last + rayDir * 0.34f;
+                bool tipOccupied = false;
+                foreach (var p in placedLabels)
+                {
+                    if (Vector2.Distance(new Vector2(tipCandidate.x, tipCandidate.y), p) < 0.18f)
+                    {
+                        tipOccupied = true;
+                        break;
+                    }
+                }
+
+                candidate = !tipOccupied ? tipCandidate : Vector3.Lerp(first, last, 0.28f);
+            }
+
+            placedLabels.Add(new Vector2(candidate.x, candidate.y));
+
+            Vector3 labelPos = new Vector3(candidate.x, candidate.y, -0.055f);
+            CreateStreetLabel(ShortenStreetName(seg.name), labelPos, angleZ);
         }
     }
 
-    void CreateStreetLabel(string streetName, Vector3 localPos, Font font)
+    string ShortenStreetName(string raw)
+    {
+        return raw
+            .Replace("Большой ", "Б. ")
+            .Replace("проезд", "пр-д")
+            .Replace("Спасоглинищевский", "Спасоглин.");
+    }
+
+    Material CreateMat(Color col)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        Material m = new Material(sh);
+        m.color = col;
+        return m;
+    }
+
+    void CreateStreetLabel(string streetName, Vector3 localPos, float angleZ)
     {
         GameObject textObj = new GameObject("Label_" + streetName);
         textObj.transform.SetParent(mapHolder.transform, false);
         textObj.transform.localPosition = localPos;
-        textObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        textObj.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
 
-        TextMesh tm = textObj.AddComponent<TextMesh>();
-        tm.text = streetName;
-        tm.font = font;
-        tm.fontSize = 48;
-        tm.characterSize = 0.012f;
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center;
-        tm.color = Color.yellow;
-
-        if (font != null)
-            textObj.GetComponent<MeshRenderer>().material = font.material;
+        TextMeshPro tmp = textObj.AddComponent<TextMeshPro>();
+        tmp.text = streetName;
+        tmp.fontSize = 0.34f;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.color = new Color(1f, 0.95f, 0.45f);
+        tmp.outlineWidth = 0.22f;
+        tmp.outlineColor = Color.black;
+        tmp.rectTransform.sizeDelta = new Vector2(2.0f, 0.2f);
     }
 }

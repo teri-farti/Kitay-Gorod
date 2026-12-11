@@ -1,15 +1,13 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
 
 public class GameManager : MonoBehaviour
 {
     [Header("Игровой день и Солнце")]
     public Light sunLight;
     public float startHour = 9f;
-    public float endHour = 22f;
-    public float realSecondsPerGameHour = 45f;
+    public float endHour = 25f;
+    public float realSecondsPerGameHour = 120f;
     public float speedEscalation = 0.12f;
 
     [Header("Экономика и штрафы")]
@@ -29,52 +27,142 @@ public class GameManager : MonoBehaviour
 
     private bool hasActiveOrder = false;
     private string activeAddress = "";
+    private string lastDeliveredAddress = "";
     private float deadlineHour = 0f;
     private int deliveredToday = 0;
     private int totalDelivered = 0;
 
     private OrderData nextAvailableOrder;
-    private Dictionary<string, Transform> addressToTransform = new Dictionary<string, Transform>();
+    private SingleRouteData[] cachedRoutes;
+    private MapTable3D wallMap;
+
+    private class SpawnedAddressPoint
+    {
+        public string address;
+        public Transform blockTransform;
+    }
+
+    private readonly List<SpawnedAddressPoint> spawnedBlocks = new List<SpawnedAddressPoint>();
+    private SpawnedAddressPoint pendingTargetBlock;
 
     void Start()
     {
+        endHour = 25f;
+        realSecondsPerGameHour = 120f;
         currentHour = startHour;
+
+        if (deliveryPointObject == null)
+        {
+            DeliveryPoint dp = FindFirstObjectByType<DeliveryPoint>();
+            if (dp != null) deliveryPointObject = dp.gameObject;
+        }
+
+        wallMap = FindFirstObjectByType<MapTable3D>();
+
         if (deliveryPointObject != null) deliveryPointObject.SetActive(false);
         if (playerOrderBox != null) playerOrderBox.SetActive(false);
     }
 
+    public void SetRoutesCache(SingleRouteData[] routes)
+    {
+        cachedRoutes = routes;
+    }
+
     public void RegisterAddress(string fullAddress, Transform blockTransform)
     {
-        if (!string.IsNullOrEmpty(fullAddress) && !addressToTransform.ContainsKey(fullAddress))
-            addressToTransform.Add(fullAddress, blockTransform);
+        if (string.IsNullOrEmpty(fullAddress) || blockTransform == null) return;
+
+        spawnedBlocks.Add(new SpawnedAddressPoint
+        {
+            address = fullAddress,
+            blockTransform = blockTransform
+        });
     }
 
     public void SetPendingOrder(OrderData order)
     {
         nextAvailableOrder = order;
+        PickRandomLocalOrder();
+    }
+
+    private void PickRandomLocalOrder()
+    {
+        if (spawnedBlocks.Count == 0) return;
+
+        SpawnedAddressPoint chosen = spawnedBlocks[Random.Range(0, spawnedBlocks.Count)];
+        if (spawnedBlocks.Count > 1)
+        {
+            int attempts = 0;
+            while (chosen.address == lastDeliveredAddress && attempts < 10)
+            {
+                chosen = spawnedBlocks[Random.Range(0, spawnedBlocks.Count)];
+                attempts++;
+            }
+        }
+
+        pendingTargetBlock = chosen;
+
+        if (nextAvailableOrder == null)
+            nextAvailableOrder = new OrderData { city = "Москва, Китай-город", time = 120 };
+
+        nextAvailableOrder.delivery_point = chosen.address;
     }
 
     public bool HasActiveOrder() => hasActiveOrder;
     public bool IsDayEnded() => dayEnded;
-    public OrderData GetPendingOrder() => nextAvailableOrder;
+    public OrderData GetPendingOrder()
+    {
+        if (pendingTargetBlock == null)
+            PickRandomLocalOrder();
+        return nextAvailableOrder;
+    }
     public float GetDeadlineHour() => deadlineHour;
 
     public void AssignOrderFromCurator()
     {
-        if (hasActiveOrder || nextAvailableOrder == null || dayEnded) return;
+        if (hasActiveOrder || dayEnded) return;
+
+        if (pendingTargetBlock == null)
+            PickRandomLocalOrder();
+
+        if (pendingTargetBlock == null) return;
 
         hasActiveOrder = true;
-        activeAddress = nextAvailableOrder.delivery_point;
+        activeAddress = pendingTargetBlock.address;
         deadlineHour = currentHour + 1.25f;
 
         if (playerOrderBox != null)
             playerOrderBox.SetActive(true);
 
-        if (deliveryPointObject != null && addressToTransform.TryGetValue(activeAddress, out Transform targetBlock))
+        TeleportRecipientToBlock(pendingTargetBlock);
+
+        if (wallMap != null && cachedRoutes != null)
+            wallMap.Build3DMap(cachedRoutes, pendingTargetBlock.blockTransform.position);
+    }
+
+    private void TeleportRecipientToBlock(SpawnedAddressPoint target)
+    {
+        if (deliveryPointObject == null || target == null || target.blockTransform == null) return;
+
+        deliveryPointObject.SetActive(false);
+
+        CharacterController cc = deliveryPointObject.GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false;
+
+        Vector3 worldOffset = target.blockTransform.TransformDirection(deliveryOffset);
+        deliveryPointObject.transform.position = target.blockTransform.position + worldOffset;
+        deliveryPointObject.transform.rotation = target.blockTransform.rotation;
+
+        Rigidbody rb = deliveryPointObject.GetComponent<Rigidbody>();
+        if (rb != null)
         {
-            deliveryPointObject.transform.position = targetBlock.position + deliveryOffset;
-            deliveryPointObject.SetActive(true);
+            rb.position = deliveryPointObject.transform.position;
+            rb.linearVelocity = Vector3.zero;
         }
+
+        if (cc != null) cc.enabled = true;
+
+        deliveryPointObject.SetActive(true);
     }
 
     public void AcceptOrder()
@@ -87,6 +175,7 @@ public class GameManager : MonoBehaviour
         if (!hasActiveOrder || dayEnded) return;
 
         hasActiveOrder = false;
+        lastDeliveredAddress = activeAddress;
         deliveredToday++;
         totalDelivered++;
 
@@ -100,19 +189,10 @@ public class GameManager : MonoBehaviour
         gameSpeedMultiplier += speedEscalation;
         Time.timeScale = Mathf.Min(1.6f, 1f + (totalDelivered * 0.03f));
 
-        StartCoroutine(FetchNextOrder());
-    }
+        PickRandomLocalOrder();
 
-    IEnumerator FetchNextOrder()
-    {
-        using (UnityWebRequest req = UnityWebRequest.Get("http://127.0.0"))
-        {
-            yield return req.SendWebRequest();
-            if (req.result == UnityWebRequest.Result.Success)
-            {
-                nextAvailableOrder = JsonUtility.FromJson<OrderData>(req.downloadHandler.text);
-            }
-        }
+        if (wallMap != null && cachedRoutes != null)
+            wallMap.Build3DMap(cachedRoutes, null);
     }
 
     public void ApplyPenalty()
@@ -134,8 +214,8 @@ public class GameManager : MonoBehaviour
     {
         if (dayEnded) return;
 
-        float hoursPerSecond = (1f / realSecondsPerGameHour) * gameSpeedMultiplier;
-        currentHour += hoursPerSecond * Time.deltaTime;
+        float hoursPerSecond = 1f / realSecondsPerGameHour;
+        currentHour += hoursPerSecond * Time.unscaledDeltaTime;
 
         UpdateSunRotation();
 
@@ -150,15 +230,16 @@ public class GameManager : MonoBehaviour
     void UpdateSunRotation()
     {
         if (sunLight == null) return;
-        float dayProgress = Mathf.InverseLerp(startHour, endHour, currentHour);
-        float sunAngle = Mathf.Lerp(15f, 175f, dayProgress);
+        float dayProgress = Mathf.InverseLerp(startHour, 21f, currentHour);
+        float sunAngle = Mathf.Lerp(15f, 185f, dayProgress);
         sunLight.transform.rotation = Quaternion.Euler(sunAngle, -30f, 0f);
     }
 
     public string FormatTime(float hourFloat)
     {
-        int h = Mathf.FloorToInt(hourFloat);
-        int m = Mathf.FloorToInt((hourFloat - h) * 60f);
+        int totalMinutes = Mathf.FloorToInt(hourFloat * 60f);
+        int h = (totalMinutes / 60) % 24;
+        int m = totalMinutes % 60;
         return $"{h:00}:{m:00}";
     }
 
@@ -179,7 +260,7 @@ public class GameManager : MonoBehaviour
             GUI.Label(new Rect(25, 85, 330, 25), $"Заказов за день: {deliveredToday} (Всего: {totalDelivered})");
         }
 
-        GUI.Label(new Rect(25, 110, 330, 25), $"Баланс: {rubles} руб.  |  Темп: x{gameSpeedMultiplier:F1}");
+        GUI.Label(new Rect(25, 110, 330, 25), $"Баланс: {rubles} руб.  |  Темп: x{Time.timeScale:F2}");
 
         if (dayEnded)
         {

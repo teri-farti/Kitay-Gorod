@@ -16436,7 +16436,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MapTable3D
   mapOrigin: {fileID: 0}
   mapSize: 2
-  heightOffset: 0.08
+  wallOffset: 0.08
+  flipTextFacing: 1
   roadMaterial: {fileID: 2100000, guid: 322be73690d6ff74eb89b53889e36374, type: 2}
 --- !u!1 &156052940
 GameObject:
@@ -171059,7 +171060,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7b8a71c2a5b23ce4cb4bd40548c170e7, type: 2}
+  - {fileID: 2100000, guid: 2e30e45611e4b4143a5d8809b6b767ef, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

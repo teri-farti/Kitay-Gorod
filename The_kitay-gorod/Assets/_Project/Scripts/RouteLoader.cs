@@ -97,8 +97,9 @@ public class RouteLoader : MonoBehaviour
 
             BuildAllRoutes(response.routes);
 
-            if (gameManager != null && response.order != null)
+            if (gameManager != null)
             {
+                gameManager.SetRoutesCache(response.routes);
                 gameManager.SetPendingOrder(response.order);
             }
 
@@ -106,6 +107,7 @@ public class RouteLoader : MonoBehaviour
             {
                 mapTable3D.Build3DMap(response.routes);
             }
+
         }
     }
 
