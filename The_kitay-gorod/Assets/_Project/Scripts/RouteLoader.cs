@@ -14,6 +14,9 @@ public class RotationData
 public class BlockData
 {
     public string type;
+    public string street;
+    public string house;
+    public string address;
     public float x;
     public float y;
     public float z;
@@ -21,9 +24,17 @@ public class BlockData
 }
 
 [System.Serializable]
+public class StreetInfoData
+{
+    public string street;
+    public int houses_count;
+}
+
+[System.Serializable]
 public class SingleRouteData
 {
     public int route_id;
+    public StreetInfoData[] streets;
     public BlockData[] blocks;
 }
 
@@ -31,6 +42,9 @@ public class SingleRouteData
 public class OrderData
 {
     public string city;
+    public int route_id;
+    public string street;
+    public string house;
     public string delivery_point;
     public int time;
 }
@@ -48,11 +62,15 @@ public class RouteLoader : MonoBehaviour
     public GameObject endPrefab;
     public Transform generatedParent;
     public GameManager gameManager;
+    public MapTable3D mapTable3D;
 
     private string serverUrl = "http://127.0.0.1:5000/generate";
 
     void Start()
     {
+        if (mapTable3D == null)
+            mapTable3D = FindFirstObjectByType<MapTable3D>();
+
         StartCoroutine(LoadRoutes());
     }
 
@@ -69,8 +87,6 @@ public class RouteLoader : MonoBehaviour
             }
 
             string json = request.downloadHandler.text;
-            Debug.Log("Получен JSON: " + json);
-
             RoutesResponse response = JsonUtility.FromJson<RoutesResponse>(json);
 
             if (response == null || response.routes == null)
@@ -83,7 +99,12 @@ public class RouteLoader : MonoBehaviour
 
             if (gameManager != null && response.order != null)
             {
-                gameManager.SetOrder(response.order);
+                gameManager.SetPendingOrder(response.order);
+            }
+
+            if (mapTable3D != null)
+            {
+                mapTable3D.Build3DMap(response.routes);
             }
         }
     }
@@ -94,37 +115,40 @@ public class RouteLoader : MonoBehaviour
         {
             if (route.blocks == null) continue;
 
-            // Создаём пустой родительский объект для каждой из 14 веток (для порядка в иерархии)
             GameObject routeContainer = new GameObject($"Route_{route.route_id}");
             routeContainer.transform.SetParent(generatedParent);
 
             foreach (BlockData block in route.blocks)
             {
                 GameObject prefab = null;
-                if (block.type == "straight")
-                {
-                    prefab = straightPrefab;
-                }
-                else if (block.type == "end")
-                {
-                    prefab = endPrefab;
-                }
+                if (block.type == "straight") prefab = straightPrefab;
+                else if (block.type == "end") prefab = endPrefab;
 
-                if (prefab == null)
-                {
-                    Debug.LogWarning("Не найден Prefab для блока: " + block.type);
-                    continue;
-                }
+                if (prefab == null) continue;
 
                 Vector3 position = new Vector3(block.x, block.y, block.z);
                 Quaternion rotation = block.rotation != null
                     ? Quaternion.Euler(block.rotation.x, block.rotation.y, block.rotation.z)
                     : Quaternion.identity;
 
-                Instantiate(prefab, position, rotation, routeContainer.transform);
+                GameObject instance = Instantiate(prefab, position, rotation, routeContainer.transform);
+
+                if (block.type != "end" && !string.IsNullOrEmpty(block.address))
+                {
+                    instance.name = $"{block.street}, {block.house}";
+
+                    StreetBlock streetBlock = instance.GetComponent<StreetBlock>();
+                    if (streetBlock != null)
+                    {
+                        streetBlock.Setup(block);
+                    }
+
+                    if (gameManager != null)
+                    {
+                        gameManager.RegisterAddress(block.address, instance.transform);
+                    }
+                }
             }
         }
-
-        Debug.Log($"Успешно создано маршрутов: {routes.Length}");
     }
 }
