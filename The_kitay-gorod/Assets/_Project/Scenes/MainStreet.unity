@@ -79011,7 +79011,7 @@ MonoBehaviour:
   snapToSurfaceRaycast: 1
   carHeightExtra: 0.02
   personHeightExtra: 0.02
-  trashHeightExtra: 0.22
+  trashHeightExtra: 0.02
   bushHeightExtra: 0.18
   carSpeedMultiplier: 1
   personSpeedMultiplier: 1

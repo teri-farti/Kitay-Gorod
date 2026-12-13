@@ -1,12 +1,24 @@
 import random
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from generator import generate_all_routes
 from obstacles import generate_obstacle_slots
+import dialogs
+import dialogs_school
 
 app = Flask(__name__)
 
+# True = школьная версия
+# False = оригинальная версия
+USE_SCHOOL_DIALOGS = False
+
 CITY_NAME = "Москва, Китай-город"
 CURRENT_ROUTES = []
+
+
+def get_active_pack(mode_arg=""):
+    m = mode_arg.lower()
+    use_school = (m == "school") if m in ("school", "orig") else USE_SCHOOL_DIALOGS
+    return dialogs_school.get_dialogs() if use_school else dialogs.get_dialogs()
 
 
 def pick_random_target():
@@ -33,6 +45,7 @@ def pick_random_target():
 @app.route("/generate", methods=["GET"])
 def get_route():
     global CURRENT_ROUTES
+    pack = get_active_pack(request.args.get("mode", ""))
     CURRENT_ROUTES = generate_all_routes()
     obstacle_slots = generate_obstacle_slots(CURRENT_ROUTES)
     target = pick_random_target()
@@ -48,7 +61,8 @@ def get_route():
     return jsonify({
         "order": order,
         "routes": CURRENT_ROUTES,
-        "obstacles": obstacle_slots
+        "obstacles": obstacle_slots,
+        "dialogs": pack
     })
 
 
@@ -63,6 +77,25 @@ def get_new_order():
         "delivery_point": target["address"],
         "time": 120
     })
+
+
+@app.route("/dialog", methods=["GET"])
+def random_dialog():
+    npc = request.args.get("npc", "curator").lower()
+    kind = request.args.get("kind", "ask").lower()
+    pack = get_active_pack(request.args.get("mode", ""))
+
+    section = pack.get(npc, {})
+    ru_list = section.get(f"{kind}Ru", [])
+    en_list = section.get(f"{kind}En", [])
+
+    if not ru_list:
+        return jsonify({"ru": "", "en": ""})
+
+    idx = random.randrange(len(ru_list))
+    ru_line = ru_list[idx]
+    en_line = en_list[idx] if idx < len(en_list) else ru_line
+    return jsonify({"ru": ru_line, "en": en_line})
 
 
 if __name__ == "__main__":

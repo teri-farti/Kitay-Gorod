@@ -9,22 +9,9 @@ public class DeliveryPoint : MonoBehaviour
 
     private bool isNear = false;
     private bool dialogOpen = false;
-    private int greetIdx = 0;
+    private string greetRu = "";
+    private string greetEn = "";
     private HumanoidProceduralAnim humanAnim;
-
-    private readonly string[] onTimeRu = new string[]
-    {
-        "О, курьер! Ничего себе скорость, коробка даже остыть не успела. Давайте сюда, вот ваша оплата!",
-        "Как раз вовремя! Я уже думал выглядывать в окно. Отличная работа, держите полную ставку.",
-        "Супер, доехали быстрее навигатора! Забираю посылку, хорошего вам вечера!"
-    };
-
-    private readonly string[] onTimeEn = new string[]
-    {
-        "Oh, courier! Incredible speed, the box didn't even cool down. Hand it over, here is your pay!",
-        "Right on time! I was just about to look out the window. Great job, here's the full rate.",
-        "Awesome, faster than GPS! Taking the parcel, have a great night!"
-    };
 
     void Start() { EnsureReferences(); }
 
@@ -97,9 +84,13 @@ public class DeliveryPoint : MonoBehaviour
             if (!dialogOpen)
             {
                 dialogOpen = true;
-                greetIdx = Random.Range(0, onTimeRu.Length);
                 GameManager.ClaimDialog(this);
                 SoundFX.PlayTalk();
+                StartCoroutine(DialogDatabase.FetchRandomLine("client", "greet", (ru, en) =>
+                {
+                    greetRu = ru;
+                    greetEn = en;
+                }));
             }
             else
             {
@@ -127,11 +118,14 @@ public class DeliveryPoint : MonoBehaviour
             return;
         if (!GameManager.CanInteract(this)) return;
 
+        ClientDialogPack pack = DialogDatabase.Current != null ? DialogDatabase.Current.client : null;
+
         if (isNear && !dialogOpen)
         {
-            UITheme.DrawHintPill(
-                UITheme.Tr("Нажмите [E] : вручить заказ Клиенту", "Press [E] : hand over parcel to Client"),
-                UITheme.AccentGreen);
+            string hint = pack != null
+                ? UITheme.Tr(pack.hintRu, pack.hintEn)
+                : UITheme.Tr("Нажмите [E] : вручить заказ Клиенту", "Press [E] : hand over parcel to Client");
+            UITheme.DrawHintPill(hint, UITheme.AccentGreen);
             return;
         }
 
@@ -141,22 +135,27 @@ public class DeliveryPoint : MonoBehaviour
         float h = 180f;
         Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
 
-        string line = UITheme.IsEnglish ? onTimeEn[greetIdx % onTimeEn.Length] : onTimeRu[greetIdx % onTimeRu.Length];
+        string title = pack != null
+            ? UITheme.Tr(pack.titleRu, pack.titleEn)
+            : UITheme.Tr("КЛИЕНТ  •  ПОЛУЧЕНИЕ ДОСТАВКИ", "CLIENT  •  PARCEL DELIVERY");
 
-        UITheme.DrawPanel(box,
-            UITheme.Tr("КЛИЕНТ  •  ПОЛУЧЕНИЕ ДОСТАВКИ", "CLIENT  •  PARCEL DELIVERY"),
-            UITheme.AccentGreen);
+        string line = UITheme.IsEnglish ? greetEn : greetRu;
+        if (string.IsNullOrEmpty(line)) line = "...";
+
+        UITheme.DrawPanel(box, title, UITheme.AccentGreen);
         UITheme.LabelBody(new Rect(box.x + 22f, box.y + 48f, w - 44f, 72f), line);
 
-        if (UITheme.PrimaryButton(new Rect(box.x + 22f, box.y + h - 52f, 290f, 38f),
-            UITheme.Tr("ОТДАТЬ КОРОБКУ И ЗАБРАТЬ ₽ [E]", "HAND OVER PARCEL & COLLECT RUB [E]"),
-            UITheme.AccentGreen))
+        string handoverTxt = pack != null
+            ? UITheme.Tr(pack.handoverBtnRu, pack.handoverBtnEn)
+            : UITheme.Tr("ОТДАТЬ КОРОБКУ И ЗАБРАТЬ ₽ [E]", "HAND OVER PARCEL & COLLECT RUB [E]");
+
+        if (UITheme.PrimaryButton(new Rect(box.x + 22f, box.y + h - 52f, 290f, 38f), handoverTxt, UITheme.AccentGreen))
         {
             HandOverPackage();
         }
 
-        if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 52f, 130f, 38f),
-            UITheme.Tr("Подождать", "Wait")))
+        string waitTxt = pack != null ? UITheme.Tr(pack.waitBtnRu, pack.waitBtnEn) : UITheme.Tr("Подождать", "Wait");
+        if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 52f, 130f, 38f), waitTxt))
         {
             CloseDialog();
         }

@@ -28,7 +28,7 @@ public class ObstaclePoolManager : MonoBehaviour
     [Header("Точная подстройка высоты по типам")]
     public float carHeightExtra = 0.02f;
     public float personHeightExtra = 0.02f;
-    public float trashHeightExtra = 0.22f;
+    public float trashHeightExtra = 0.02f;
     public float bushHeightExtra = 0.18f;
 
     [Header("Скорость и фары")]

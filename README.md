@@ -8,7 +8,7 @@
 ![MVP](https://img.shields.io/badge/MVP%20Stage-orange?style=flat)
 
 **Kitay-Gorod Simulator** is a fast-paced 3D third-person courier delivery game set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
-The project targets the Windows platform and is built around a hybrid client-server architecture that decouples 3D rendering and real-time gameplay from procedural district generation and traffic layout calculation.
+The project targets the Windows platform and is built around a hybrid client-server architecture that decouples 3D rendering and real-time gameplay from procedural district generation, traffic layout calculation, and dynamic bilingual NPC dialogue delivery.
 
 ---
 
@@ -19,7 +19,7 @@ The goal of this project is to explore and implement:
 - Decoupled client-server architecture for single-player games (Unity + local Python backend)
 - Procedural radial street, address, and district generation inspired by real Kitay-Gorod streets
 - Dynamic object-pooled obstacle, pedestrian, and vehicle traffic systems around the player
-- Real-time JSON data exchange over local HTTP
+- Server-driven bilingual dialogue packs and live randomized dialogue lines over local HTTP
 - Packaging a Python backend into a standalone executable integrated with a Unity build
 
 This project is developed as a **pet project / portfolio project** by **tf_game**.
@@ -29,32 +29,67 @@ This project is developed as a **pet project / portfolio project** by **tf_game*
 ## Core Features
 
 ### Gameplay & Progression
-- **Scooter Courier Movement:** Responsive third-person scooter riding with smooth acceleration, sprint stamina management, jumping, and procedural rider leaning/animations
-- **Full Shift Loop (09:00 – 01:00):** Work through a full courier day with real-time clock progression (1 in-game minute = 2 real seconds), dynamic sun/sky transitions, and escalating shift tempo
-- **NPC Hub & Economy:**
-  - *Shift Curator:* Assigns timed parcel deliveries to real street addresses across the district
-  - *Bartender & Bar Shop:* Spend earned rubles on permanent drink buffs (max stamina, stamina regen, riding speed, reduced stamina drain)
-  - *End-of-Day Upgrades & Save System:* Persistent progression saving days, cash, completed deliveries, drink buffs, pay rate upgrades, and crash armor (`Continue` / `New Game`)
-- **Collision Risk:** Hitting cars, pedestrians, trash bins, or bushes costs valuable in-game shift minutes (mitigated by armor upgrades); late deliveries reduce payout
+- **Scooter Courier Movement (`PlayerController` & `HumanoidProceduralAnim`):** Responsive third-person scooter riding with smooth acceleration/braking, sprint stamina management, jumping, procedural rider leaning/animations, and a free-flight debug camera (`F`)
+- **Full Shift Loop (09:00 – 01:00):** Work through a full courier day with real-time clock progression (1 in-game minute = 2 real seconds), dynamic sun/sky transitions (`AtmosphericSky`), and escalating shift tempo
+- **Server-Driven NPC Hub & Economy (`DialogDatabase`):**
+  - *Shift Curator / Dispatcher (`CuratorNPC`):* Assigns timed parcel deliveries to real street addresses across the district with dynamic dialogue lines fetched from the backend
+  - *Bartender / Cafe Host (`BartenderNPC`):* Spend earned rubles on permanent drink buffs (`+25 Max Stamina`, `+5 Stamina Regen/sec`, `+2.5 Riding Speed`, `-20% Stamina Drain & +1.2 Speed`) or chat about the district
+  - *Delivery Clients (`DeliveryPoint`):* Timed handovers at generated building entrances; late deliveries reduce payout to 40%
+  - *Dual Dialogue Modes (`dialogs.py` & `dialogs_school.py`):* Backend supports switching between the gritty original dialogue pack (`?mode=orig`) and a clean school-friendly edition (`?mode=school`)
+  - *End-of-Day Upgrades & Save System (`GameManager`):* Persistent progression via `PlayerPrefs` saving days, cash, completed deliveries, drink buffs, pay rate upgrades (`+75 RUB/order`), crash armor (`-15%` time penalty per level, up to Lv. 5), and audio/language settings (`Continue` / `New Game`)
+- **Collision Risk:** Hitting cars, pedestrians, trash bins, or bushes costs valuable in-game shift minutes (mitigated by armor upgrades)
 
 ### World, UI & Audio
-- **Interactive 3D Wall Map:** Architectural wall-mounted 3D district plan at the base hub displaying streets, buildings, live player pin, and a pulsing target beacon for the active delivery
-- **Dynamic Day-to-Night Atmosphere:** Procedural skybox transitioning from warm morning light to sunset and deep night, paired with city fog and vehicle headlights/taillights
-- **Pooled Obstacles & Traffic:**
-  - *Static:* Curbside trash bins and sidewalk bushes snapped accurately to street surfaces
-  - *Dynamic:* Continuous two-way vehicle traffic with working lights and 3D engine hum, plus walking pedestrians along sidewalks
-- **Procedural Audio & Bilingual UI (RU / EN):** Built-in procedural audio synthesizer (scooter motor RPM, suspension jump, crashes, bar clinks, ambient night music) and a historic brass-and-brick themed UI with instant **Russian / English** localization across all menus, dialogues, street signs, and the 3D map
+- **Interactive 3D Wall Map (`MapTable3D`):** Architectural wall-mounted 3D district plan at the base hub displaying radial streets, miniature buildings, live player pin, and a pulsing target beacon for the active delivery
+- **Dynamic Day-to-Night Atmosphere (`AtmosphericSky`):** Procedural skybox transitioning from warm morning light through sunset to deep night, paired with city fog and vehicle headlights/taillights
+- **Pooled Obstacles & Traffic (`ObstaclePoolManager`):**
+  - *Static:* Curbside trash bins and sidewalk bushes snapped accurately to street surfaces via raycasting
+  - *Dynamic:* Continuous two-way vehicle traffic with working spotlights/taillights and 3D engine hum, plus procedurally animated pedestrians along sidewalks and hub approaches
+- **Procedural Audio & Bilingual UI (RU / EN):** Built-in procedural audio synthesizer (`SoundFX` — dynamic scooter motor RPM, suspension jump, crashes, bottle clinks, shift bells, ambient night music) and a historic brass-and-brick themed UI (`UITheme`) with instant **Russian / English** localization across menus, dialogues, street signs (`StreetBlock`), and the 3D map
 
 ---
 
 ## System Architecture (Unity + Python)
 
-The project separates visual presentation and physics from procedural world generation:
+The project separates visual presentation and physics from procedural world generation and dialogue data:
 
-- **Unity 6.3 (Client):** Handles 3D rendering, atmospheric lighting, physics, procedural humanoid animations, distance-based object pooling (`ObstaclePoolManager`), 3D wall map rendering, procedural audio (`SoundFX`), save data, and bilingual UI.
-- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server (`app.py`, `generator.py`, `obstacles.py`) responsible for generating 14 radial street routes, real Kitay-Gorod street names and house numbers, delivery targets, and spatial/trajectory data for static and moving obstacles.
-- **Communication:** At startup, Unity queries `http://127.0.0.1:5000` and receives a complete **JSON** payload containing routes, address blocks, initial order data, and obstacle slots.
+- **Unity 6.3 (Client):** Handles 3D rendering, atmospheric lighting, physics, procedural humanoid animations (`HumanoidProceduralAnim`), distance-based object pooling (`ObstaclePoolManager`), 3D wall map rendering (`MapTable3D`), procedural audio (`SoundFX`), save data, and bilingual UI (`UITheme`).
+- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server (`app.py`, `generator.py`, `obstacles.py`, `dialogs.py`, `dialogs_school.py`) responsible for generating 14 radial street routes, real Kitay-Gorod street names and house numbers, delivery targets, spatial/trajectory data for static and moving obstacles, and bilingual NPC dialogue packs.
+- **Communication & Endpoints:**
+  - `GET /generate` (optional `?mode=school|orig`): Queried by `RouteLoader` at startup to receive the complete **JSON** payload containing the initial order, 14 radial routes, obstacle/traffic slots, and full NPC dialogue packs.
+  - `GET /dialog?npc=<curator|bartender|client>&kind=<ask|busy|greet|talk>`: Queried dynamically during NPC interactions (`DialogDatabase.FetchRandomLine`) with automatic local fallback if offline.
+  - `GET /new_order`: Generates a fresh randomized delivery address from the active district layout.
 - **Deployment:** For release builds, the Python backend is compiled into a single standalone executable via **PyInstaller** and runs automatically in the background upon launching the game.
+
+---
+
+## Project Structure
+
+```text
+├── Backend (Python / Flask)
+│   ├── app.py              # Flask server & REST endpoints (/generate, /dialog, /new_order)
+│   ├── generator.py        # 14 radial spawn vectors & real Kitay-Gorod street/house generator
+│   ├── obstacles.py        # Traffic lanes, pedestrian paths, hub connectors & static prop slots
+│   ├── dialogs.py          # Original bilingual NPC dialogue & bar menu pack
+│   └── dialogs_school.py   # School-friendly bilingual NPC dialogue & cafe menu pack
+│
+└── Client (Unity 6.3 / C#)
+    ├── RouteLoader.cs              # Fetches /generate JSON, spawns street blocks & initializes managers
+    ├── GameManager.cs              # Shift clock, economy, upgrades, PlayerPrefs save/load & HUD/menus
+    ├── PlayerController.cs         # Scooter movement, stamina, jumping, collisions & debug fly mode
+    ├── CameraFollow.cs             # Third-person orbit camera (RMB drag) with sphere-cast collision
+    ├── ObstaclePoolManager.cs      # Distance-based object pooling, traffic simulation & 3D ambient audio
+    ├── MapTable3D.cs               # Procedural 3D wall map with live player pin & delivery beacon
+    ├── AtmosphericSky.cs           # Time-of-day procedural skybox, sun arc & city fog
+    ├── HumanoidProceduralAnim.cs   # Bone-level procedural animations for rider, walkers & NPCs
+    ├── StreetBlock.cs              # Dynamic RU/EN street & house number signage
+    ├── CuratorNPC.cs               # Shift dispatcher interaction & order assignment
+    ├── BartenderNPC.cs             # Bartender dialogue & permanent drink upgrade shop
+    ├── DeliveryPoint.cs            # Client handover trigger, orientation & dialogue
+    ├── DialogDatabase.cs           # HTTP dialogue fetcher (/dialog) with local pack fallback
+    ├── SoundFX.cs                  # Procedural PCM audio synthesizer (SFX, motor loop & night ambient)
+    └── UITheme.cs                  # Custom IMGUI brass-and-brick theme & RU/EN localization helpers
+```
 
 ---
 
@@ -65,11 +100,12 @@ The project separates visual presentation and physics from procedural world gene
 
 ### Development Setup
 1. **Backend (Python):**
-  - Navigate to the backend directory and install dependencies (`pip install flask`)
-  - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
+   - Navigate to the backend directory and install dependencies (`pip install flask`)
+   - *(Optional)* Toggle `USE_SCHOOL_DIALOGS` in `app.py` to switch between the school-friendly and original dialogue packs
+   - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
 2. **Client (Unity):**
-  - Open the project folder in **Unity Hub** using **Unity 6.3**
-  - Load the main scene and press **Play** to fetch the generated district and traffic from the local server
+   - Open the project folder in **Unity Hub** using **Unity 6.3**
+   - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
 *(Standalone Windows build with bundled backend executable coming soon)*
 
@@ -102,13 +138,14 @@ The project separates visual presentation and physics from procedural world gene
 
 ### Completed Core Systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
-- [x] Procedural generation of 14 Kitay-Gorod radial routes, streets, and house addresses
-- [x] Third-person scooter courier controller with stamina, jumping, and procedural animations
+- [x] Procedural generation of 14 Kitay-Gorod radial routes, streets, and house addresses (`generator.py`)
+- [x] Dynamic bilingual NPC dialogue API (`/dialog`) with dual dialogue packs (`dialogs.py` & `dialogs_school.py`) and offline fallback
+- [x] Third-person scooter courier controller with stamina, jumping, and procedural animations (`PlayerController`, `HumanoidProceduralAnim`)
 - [x] Object-pooled static obstacles and moving vehicle/pedestrian traffic (`obstacles.py` + `ObstaclePoolManager`)
-- [x] Interactive 3D architectural wall map with live player tracking and delivery beacon
-- [x] Full shift timer (09:00 – 01:00), dynamic day/night skybox, and vehicle headlights
-- [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system
-- [x] Procedural sound synthesizer, pause/settings menu (`Esc`), and full Russian / English localization
+- [x] Interactive 3D architectural wall map with live player tracking and delivery beacon (`MapTable3D`)
+- [x] Full shift timer (09:00 – 01:00), dynamic day/night skybox, and vehicle headlights (`AtmosphericSky`)
+- [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system (`GameManager`)
+- [x] Procedural sound synthesizer (`SoundFX`), pause/settings menu (`Esc`), and full Russian / English localization (`UITheme`)
 
 ### Remaining Before Release
 - [ ] Replace placeholder building blocks with final detailed 3D Kitay-Gorod house models
@@ -121,7 +158,7 @@ The project separates visual presentation and physics from procedural world gene
 
 ![Active Development](https://img.shields.io/badge/Active%20Development%20(MVP)-orange?style=flat)
 
-All core gameplay mechanics, procedural backend generation, UI/UX, localization, save progression, and audio systems are complete and playable. Current work is focused on replacing prototype meshes with final 3D models for buildings and NPCs ahead of release packaging.
+All core gameplay mechanics, procedural backend generation, dynamic dialogue endpoints, UI/UX, localization, save progression, and audio systems are complete and playable. Current work is focused on replacing prototype meshes with final 3D models for buildings and NPCs ahead of release packaging.
 
 ---
 

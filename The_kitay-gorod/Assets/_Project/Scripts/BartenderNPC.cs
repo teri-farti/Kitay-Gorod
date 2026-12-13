@@ -10,55 +10,9 @@ public class BartenderNPC : MonoBehaviour
 
     private bool isNear = false;
     private int menuState = 0;
-    private int speechCategory = 0;
-    private int speechIndex = 0;
+    private string speechRu = "";
+    private string speechEn = "";
     private HumanoidProceduralAnim humanAnim;
-
-    private readonly string[] greetRu = new string[]
-    {
-        "О, явился не запылился. Снова шины стёр по столичной брусчатке? Чего душа желает: поболтать или промочить горло?",
-        "Гляжу, ты ещё на ногах. Это ненадолго. Зашёл пофилософствовать или заправиться топливом?",
-        "Привет, гонщик. Куратор опять жилы тянет? Выбирай: травим байки или открываю барную карту."
-    };
-
-    private readonly string[] greetEn = new string[]
-    {
-        "Look who rolled in. Wore your tires thin on the cobblestones again? Want to chat or wet your whistle?",
-        "Still standing, I see. Not for long. Here to philosophize or fuel up?",
-        "Hey there, rider. Curator breathing down your neck again? Tell stories or open the bar menu?"
-    };
-
-    private readonly string[] talkRu = new string[]
-    {
-        "Говорят, если пить только «Флэш», можно обогнать собственную тень. Правда, сердце потом стучит как отбойный молоток.",
-        "Куратор наш сегодня с утра в ударе. Если начнёт дымить прямо в лицо, просто кивай и бери коробку, так быстрее.",
-        "В Китай-городе переулки кривые, как моя судьба. Поглядывай на карту на стене, чтобы не нарезать лишние круги.",
-        "Клиенты нынче нервные: опоздаешь на минуту и заплатят копейки. Так что не экономь на напитках, они окупаются."
-    };
-
-    private readonly string[] talkEn = new string[]
-    {
-        "They say if you only drink Flash, you can outrun your own shadow. Though your heart pounds like a jackhammer.",
-        "Our Curator is in a mood since morning. If he blows smoke in your face, just nod and grab the box.",
-        "Kitay-Gorod alleys are as twisted as my fate. Check the wall map so you don't ride in circles.",
-        "Clients are jumpy lately: arrive a minute late and they pay pennies. Don't skimp on drinks, they pay off."
-    };
-
-    private readonly string[] buyOkRu = new string[]
-    {
-        "Классика жанра! Батарейка теперь заряжена по полной.",
-        "Тропический рай посреди суеты. Дыхалка восстанавливается мигом.",
-        "Для храбрости и разгона. Смотри не снеси фонарный столб!",
-        "Настоящий эликсир на травах! Теперь ты вообще не устаёшь."
-    };
-
-    private readonly string[] buyOkEn = new string[]
-    {
-        "A true classic! Your battery is fully charged now.",
-        "Tropical paradise amid the rush. Your breath recovers in an instant.",
-        "For courage and top speed. Try not to knock over a lamppost!",
-        "Authentic herbal elixir! You won't get tired at all now."
-    };
 
     void Start()
     {
@@ -107,10 +61,9 @@ public class BartenderNPC : MonoBehaviour
             if (menuState == 0)
             {
                 menuState = 1;
-                speechCategory = 0;
-                speechIndex = Random.Range(0, greetRu.Length);
                 GameManager.ClaimDialog(this);
                 SoundFX.PlayTalk();
+                RequestLineFromPython("greet");
             }
             else
             {
@@ -118,21 +71,22 @@ public class BartenderNPC : MonoBehaviour
             }
         }
     }
-    string GetCurrentSpeech()
+
+    void RequestLineFromPython(string kind)
     {
-        if (speechCategory == 0)
-            return UITheme.IsEnglish ? greetEn[speechIndex % greetEn.Length] : greetRu[speechIndex % greetRu.Length];
-        if (speechCategory == 1)
-            return UITheme.IsEnglish ? talkEn[speechIndex % talkEn.Length] : talkRu[speechIndex % talkRu.Length];
-        if (speechCategory == 2)
-            return UITheme.Tr("Выбирай, всё холодное и свежее. Баффы сохраняются навсегда:",
-                              "Take your pick, cold and fresh. Buffs stay permanently:");
-        if (speechCategory == 3)
-            return UITheme.IsEnglish ? buyOkEn[speechIndex % buyOkEn.Length] : buyOkRu[speechIndex % buyOkRu.Length];
-        if (speechCategory == 4)
-            return UITheme.Tr("Иронично, но на это у тебя пока пусто в кармане. Развези ещё пару коробок!",
-                              "Ironically, your pockets are too light for that. Deliver a couple more boxes!");
-        return UITheme.Tr("Ещё чего-нибудь налить или просто постоим?", "Pour you something else or just hanging out?");
+        StartCoroutine(DialogDatabase.FetchRandomLine("bartender", kind, (ru, en) =>
+        {
+            speechRu = ru;
+            speechEn = en;
+        }));
+    }
+    int GetDrinkLevel(int drinkId)
+    {
+        if (drinkId == 0) return gameManager.flashLevel;
+        if (drinkId == 1) return gameManager.pinaLevel;
+        if (drinkId == 2) return gameManager.whiskeyLevel;
+        if (drinkId == 3) return gameManager.jagerLevel;
+        return 0;
     }
 
     void OnGUI()
@@ -140,15 +94,20 @@ public class BartenderNPC : MonoBehaviour
         if (gameManager == null || gameManager.IsDayEnded() || gameManager.IsInMenu()) return;
         if (!GameManager.CanInteract(this)) return;
 
+        BartenderDialogPack pack = DialogDatabase.Current != null ? DialogDatabase.Current.bartender : null;
+
         if (isNear && menuState == 0)
         {
-            UITheme.DrawHintPill(
-                UITheme.Tr("Нажмите [E] : подойти к Бармену", "Press [E] : talk to Bartender"),
-                UITheme.AccentCyan);
+            string hint = pack != null
+                ? UITheme.Tr(pack.hintRu, pack.hintEn)
+                : UITheme.Tr("Нажмите [E] : подойти к Бармену", "Press [E] : talk to Bartender");
+            UITheme.DrawHintPill(hint, UITheme.AccentCyan);
             return;
         }
 
         if (menuState == 0) return;
+
+        string activeSpeech = UITheme.IsEnglish ? speechEn : speechRu;
 
         if (menuState == 1)
         {
@@ -156,27 +115,37 @@ public class BartenderNPC : MonoBehaviour
             float h = 185f;
             Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
 
-            UITheme.DrawPanel(box, UITheme.Tr("БАРМЕН", "BARTENDER"), UITheme.AccentCyan);
-            UITheme.LabelBody(new Rect(box.x + 22f, box.y + 48f, w - 44f, 75f), GetCurrentSpeech());
+            string title = pack != null ? UITheme.Tr(pack.titleRu, pack.titleEn) : UITheme.Tr("БАРМЕН", "BARTENDER");
+            UITheme.DrawPanel(box, title, UITheme.AccentCyan);
+            UITheme.LabelBody(new Rect(box.x + 22f, box.y + 48f, w - 44f, 75f), activeSpeech);
 
-            if (UITheme.PrimaryButton(new Rect(box.x + 22f, box.y + h - 52f, 240f, 38f),
-                UITheme.Tr("ОТКРЫТЬ БАРНУЮ КАРТУ", "OPEN BAR MENU"), UITheme.AccentCyan))
+            string openBtn = pack != null
+                ? UITheme.Tr(pack.openShopBtnRu, pack.openShopBtnEn)
+                : UITheme.Tr("ОТКРЫТЬ БАРНУЮ КАРТУ", "OPEN BAR MENU");
+
+            if (UITheme.PrimaryButton(new Rect(box.x + 22f, box.y + h - 52f, 240f, 38f), openBtn, UITheme.AccentCyan))
             {
                 SoundFX.PlayTalk();
                 menuState = 2;
-                speechCategory = 2;
+                speechRu = pack != null ? pack.shopIntroRu : "Выбирай напиток:";
+                speechEn = pack != null ? pack.shopIntroEn : "Choose a drink:";
             }
 
-            if (UITheme.SecondaryButton(new Rect(box.x + 276f, box.y + h - 52f, 210f, 38f),
-                UITheme.Tr("Поболтать по душам", "Small talk")))
+            string talkBtn = pack != null
+                ? UITheme.Tr(pack.talkBtnRu, pack.talkBtnEn)
+                : UITheme.Tr("Поболтать по душам", "Small talk");
+
+            if (UITheme.SecondaryButton(new Rect(box.x + 276f, box.y + h - 52f, 210f, 38f), talkBtn))
             {
                 SoundFX.PlayTalk();
-                speechCategory = 1;
-                speechIndex = Random.Range(0, talkRu.Length);
+                RequestLineFromPython("talk");
             }
 
-            if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 52f, 130f, 38f),
-                UITheme.Tr("Уйти [E]", "Leave [E]")))
+            string leaveBtn = pack != null
+                ? UITheme.Tr(pack.leaveBtnRu, pack.leaveBtnEn)
+                : UITheme.Tr("Уйти [E]", "Leave [E]");
+
+            if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 52f, 130f, 38f), leaveBtn))
             {
                 CloseMenu();
             }
@@ -187,45 +156,52 @@ public class BartenderNPC : MonoBehaviour
             float h = 305f;
             Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
 
-            UITheme.DrawPanel(box,
-                UITheme.Tr($"БАРНАЯ КАРТА ПРОКАЧКИ  •  КАССА: {gameManager.rubles} ₽",
-                           $"BAR UPGRADES  •  CASH: {gameManager.rubles} RUB"),
-                UITheme.AccentGold);
-            UITheme.LabelBody(new Rect(box.x + 22f, box.y + 46f, w - 44f, 28f), GetCurrentSpeech());
+            string shopTitle = pack != null
+                ? UITheme.Tr(pack.shopTitleRu, pack.shopTitleEn)
+                : UITheme.Tr("БАРНАЯ КАРТА ПРОКАЧКИ", "BAR UPGRADES");
+            string cashTxt = UITheme.Tr($"КАССА: {gameManager.rubles} ₽", $"CASH: {gameManager.rubles} RUB");
 
-            DrawDrinkButton(new Rect(box.x + 22f, box.y + 80f, w - 44f, 36f),
-                UITheme.Tr($"ФЛЭШ [Ур.{gameManager.flashLevel}] : +25 к макс. выносливости",
-                           $"FLASH ENERGY [Lv.{gameManager.flashLevel}] : +25 Max Stamina"), 150, 0);
+            UITheme.DrawPanel(box, $"{shopTitle}  •  {cashTxt}", UITheme.AccentGold);
+            UITheme.LabelBody(new Rect(box.x + 22f, box.y + 46f, w - 44f, 28f), activeSpeech);
 
-            DrawDrinkButton(new Rect(box.x + 22f, box.y + 122f, w - 44f, 36f),
-                UITheme.Tr($"ПИНА КОЛАДА [Ур.{gameManager.pinaLevel}] : +5 к восстановлению дыхания/сек",
-                           $"PINA COLADA [Lv.{gameManager.pinaLevel}] : +5 Stamina Regen/sec"), 200, 1);
+            if (pack != null && pack.drinks != null)
+            {
+                for (int i = 0; i < pack.drinks.Length && i < 4; i++)
+                {
+                    DrinkItemData d = pack.drinks[i];
+                    int lvl = GetDrinkLevel(d.id);
+                    string dName = UITheme.Tr(d.nameRu, d.nameEn);
+                    string dDesc = UITheme.Tr(d.descRu, d.descEn);
+                    string lvlTag = UITheme.Tr($"Ур.{lvl}", $"Lv.{lvl}");
+                    DrawDrinkButton(new Rect(box.x + 22f, box.y + 80f + i * 42f, w - 44f, 36f),
+                        $"{dName} [{lvlTag}] : {dDesc}", d.price, d.id, d.okRu, d.okEn, pack);
+                }
+            }
 
-            DrawDrinkButton(new Rect(box.x + 22f, box.y + 164f, w - 44f, 36f),
-                UITheme.Tr($"ВИСКИ [Ур.{gameManager.whiskeyLevel}] : +2.5 к скорости езды",
-                           $"WHISKEY [Lv.{gameManager.whiskeyLevel}] : +2.5 Riding Speed"), 250, 2);
+            string backBtn = pack != null
+                ? UITheme.Tr(pack.backBtnRu, pack.backBtnEn)
+                : UITheme.Tr("Назад к разговору", "Back to talk");
 
-            DrawDrinkButton(new Rect(box.x + 22f, box.y + 206f, w - 44f, 36f),
-                UITheme.Tr($"ЕГЕРМЕЙСТЕР [Ур.{gameManager.jagerLevel}] : -20% расхода сил и +1.2 к скорости",
-                           $"JAGERMEISTER [Lv.{gameManager.jagerLevel}] : -20% Stamina Drain & +1.2 Speed"), 350, 3);
-
-            if (UITheme.SecondaryButton(new Rect(box.x + 22f, box.y + h - 48f, 190f, 34f),
-                UITheme.Tr("Назад к разговору", "Back to talk")))
+            if (UITheme.SecondaryButton(new Rect(box.x + 22f, box.y + h - 48f, 190f, 34f), backBtn))
             {
                 SoundFX.PlayTalk();
                 menuState = 1;
-                speechCategory = 5;
+                speechRu = pack != null ? pack.afterBackRu : "Что ещё подсказать?";
+                speechEn = pack != null ? pack.afterBackEn : "Anything else?";
             }
 
-            if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 48f, 130f, 34f),
-                UITheme.Tr("Закрыть [E]", "Close [E]")))
+            string closeBtn = pack != null
+                ? UITheme.Tr(pack.closeBtnRu, pack.closeBtnEn)
+                : UITheme.Tr("Закрыть [E]", "Close [E]");
+
+            if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 48f, 130f, 34f), closeBtn))
             {
                 CloseMenu();
             }
         }
     }
 
-    void DrawDrinkButton(Rect r, string title, int price, int drinkIdx)
+    void DrawDrinkButton(Rect r, string title, int price, int drinkIdx, string okRu, string okEn, BartenderDialogPack pack)
     {
         bool canAfford = gameManager.rubles >= price;
         string priceUnit = UITheme.Tr($"{price} ₽", $"{price} RUB");
@@ -239,13 +215,14 @@ public class BartenderNPC : MonoBehaviour
         {
             if (gameManager.TryBuyDrinkUpgrade(price, drinkIdx))
             {
-                speechCategory = 3;
-                speechIndex = drinkIdx;
+                speechRu = okRu;
+                speechEn = okEn;
             }
             else
             {
                 SoundFX.PlayTalk();
-                speechCategory = 4;
+                speechRu = pack != null ? pack.noMoneyRu : "Не хватает рублей.";
+                speechEn = pack != null ? pack.noMoneyEn : "Not enough rubles.";
             }
         }
     }

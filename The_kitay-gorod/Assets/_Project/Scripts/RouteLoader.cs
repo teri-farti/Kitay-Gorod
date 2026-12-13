@@ -55,6 +55,8 @@ public class RoutesResponse
     public OrderData order;
     public SingleRouteData[] routes;
     public ObstacleSlotData[] obstacles;
+    public AllDialogsPack dialogs;
+
 }
 
 public class RouteLoader : MonoBehaviour
@@ -101,6 +103,8 @@ public class RouteLoader : MonoBehaviour
             }
 
             BuildAllRoutes(response.routes);
+            DialogDatabase.ServerBaseUrl = serverUrl.Replace("/generate", "");
+            if (response.dialogs != null) DialogDatabase.SetPack(response.dialogs);
 
             if (gameManager != null)
             {
