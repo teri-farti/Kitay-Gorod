@@ -7,8 +7,8 @@
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
 ![MVP](https://img.shields.io/badge/MVP%20Stage-orange?style=flat)
 
-**Kitay-Gorod Simulator** is a fast-paced 3D third-person arcade runner set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
-The project is focused on the Windows platform and is engineered around a hybrid client-server architecture that separates 3D rendering from procedural world generation and game economy logic.
+**Kitay-Gorod Simulator** is a fast-paced 3D third-person courier delivery game set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
+The project targets the Windows platform and is built around a hybrid client-server architecture that decouples 3D rendering and real-time gameplay from procedural district generation and traffic layout calculation.
 
 ---
 
@@ -17,38 +17,43 @@ The project is focused on the Windows platform and is engineered around a hybrid
 The goal of this project is to explore and implement:
 
 - Decoupled client-server architecture for single-player games (Unity + local Python backend)
-- Procedural modular street and district generation
-- Dynamic obstacle and crowd spawning systems
+- Procedural radial street, address, and district generation inspired by real Kitay-Gorod streets
+- Dynamic object-pooled obstacle, pedestrian, and vehicle traffic systems around the player
 - Real-time JSON data exchange over local HTTP
 - Packaging a Python backend into a standalone executable integrated with a Unity build
 
-This project is developed as an **pet project / portfolio project** by **tf_game**.
+This project is developed as a **pet project / portfolio project** by **tf_game**.
 
 ---
 
 ## Core Features
 
-### Gameplay & Mechanics
-- **Courier Movement:** Forward momentum, left/right lane dodging, jumping over low obstacles, and a cooldown-based dash ability
-- **Delivery Loop:** Timed runs from Spar to point B where successful deliveries grant score multipliers and bonus time
-- **Dynamic Risk:** Collisions with obstacles knock the courier down; running out of time fails the order
+### Gameplay & Progression
+- **Scooter Courier Movement:** Responsive third-person scooter riding with smooth acceleration, sprint stamina management, jumping, and procedural rider leaning/animations
+- **Full Shift Loop (09:00 – 01:00):** Work through a full courier day with real-time clock progression (1 in-game minute = 2 real seconds), dynamic sun/sky transitions, and escalating shift tempo
+- **NPC Hub & Economy:**
+  - *Shift Curator:* Assigns timed parcel deliveries to real street addresses across the district
+  - *Bartender & Bar Shop:* Spend earned rubles on permanent drink buffs (max stamina, stamina regen, riding speed, reduced stamina drain)
+  - *End-of-Day Upgrades & Save System:* Persistent progression saving days, cash, completed deliveries, drink buffs, pay rate upgrades, and crash armor (`Continue` / `New Game`)
+- **Collision Risk:** Hitting cars, pedestrians, trash bins, or bushes costs valuable in-game shift minutes (mitigated by armor upgrades); late deliveries reduce payout
 
-### World & Environment
-- **Stylized Kitay-Gorod Setting:** Narrow alleys, historic architecture, courtyards (dvor-kolodets), arches, summer cafe verandas, and crowded metro exits
-- **Modular Level Assembly:** Levels are constructed dynamically from pre-built 3D street prefabs (straight alleys, turns, intersections, archways, metro squares)
-- **Obstacles & Traffic:**
-  - *Static:* Parked cars, building walls, street barriers, cafe verandas
-  - *Dynamic:* Dense pedestrian crowds moving across or against the player, and active vehicle traffic at intersections
+### World, UI & Audio
+- **Interactive 3D Wall Map:** Architectural wall-mounted 3D district plan at the base hub displaying streets, buildings, live player pin, and a pulsing target beacon for the active delivery
+- **Dynamic Day-to-Night Atmosphere:** Procedural skybox transitioning from warm morning light to sunset and deep night, paired with city fog and vehicle headlights/taillights
+- **Pooled Obstacles & Traffic:**
+  - *Static:* Curbside trash bins and sidewalk bushes snapped accurately to street surfaces
+  - *Dynamic:* Continuous two-way vehicle traffic with working lights and 3D engine hum, plus walking pedestrians along sidewalks
+- **Procedural Audio & Bilingual UI (RU / EN):** Built-in procedural audio synthesizer (scooter motor RPM, suspension jump, crashes, bar clinks, ambient night music) and a historic brass-and-brick themed UI with instant **Russian / English** localization across all menus, dialogues, street signs, and the 3D map
 
 ---
 
 ## System Architecture (Unity + Python)
 
-The project separates visual presentation and physics from procedural generation logic:
+The project separates visual presentation and physics from procedural world generation:
 
-- **Unity 6.3 (Client):** Handles 3D rendering, lighting, physics, courier animations, collisions, camera control, UI, and instantiation of 3D prefabs based on server coordinates.
-- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server responsible for procedural block sequencing, difficulty scaling (crowd and traffic density), route calculation, and game economy.
-- **Communication:** Before a run starts, Unity sends an HTTP (`GET`/`POST`) request to `localhost` with current difficulty parameters. Python generates the level layout and returns it as a **JSON** payload.
+- **Unity 6.3 (Client):** Handles 3D rendering, atmospheric lighting, physics, procedural humanoid animations, distance-based object pooling (`ObstaclePoolManager`), 3D wall map rendering, procedural audio (`SoundFX`), save data, and bilingual UI.
+- **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server (`app.py`, `generator.py`, `obstacles.py`) responsible for generating 14 radial street routes, real Kitay-Gorod street names and house numbers, delivery targets, and spatial/trajectory data for static and moving obstacles.
+- **Communication:** At startup, Unity queries `http://127.0.0.1:5000` and receives a complete **JSON** payload containing routes, address blocks, initial order data, and obstacle slots.
 - **Deployment:** For release builds, the Python backend is compiled into a single standalone executable via **PyInstaller** and runs automatically in the background upon launching the game.
 
 ---
@@ -60,11 +65,11 @@ The project separates visual presentation and physics from procedural generation
 
 ### Development Setup
 1. **Backend (Python):**
-   - Navigate to the backend directory and install dependencies (`Flask`)
-   - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
+  - Navigate to the backend directory and install dependencies (`pip install flask`)
+  - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
 2. **Client (Unity):**
-   - Open the project folder in **Unity Hub** using **Unity 6.3**
-   - Load the main scene and press **Play** to fetch the generated level from the local server
+  - Open the project folder in **Unity Hub** using **Unity 6.3**
+  - Load the main scene and press **Play** to fetch the generated district and traffic from the local server
 
 *(Standalone Windows build with bundled backend executable coming soon)*
 
@@ -95,19 +100,20 @@ The project separates visual presentation and physics from procedural generation
 
 ## Roadmap
 
-### Current MVP Goals
-- [x] Client-server communication architecture design
-- [X] Basic 3D modular street prefabs using primitives (3–4 block types)
-- [X] Basic third-person courier controller and camera setup
-- [ ] Static obstacles and simple moving pedestrian prototypes
-- [ ] Local Flask server generating a 10-block JSON route for initial scene assembly
+### Completed Core Systems
+- [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
+- [x] Procedural generation of 14 Kitay-Gorod radial routes, streets, and house addresses
+- [x] Third-person scooter courier controller with stamina, jumping, and procedural animations
+- [x] Object-pooled static obstacles and moving vehicle/pedestrian traffic (`obstacles.py` + `ObstaclePoolManager`)
+- [x] Interactive 3D architectural wall map with live player tracking and delivery beacon
+- [x] Full shift timer (09:00 – 01:00), dynamic day/night skybox, and vehicle headlights
+- [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system
+- [x] Procedural sound synthesizer, pause/settings menu (`Esc`), and full Russian / English localization
 
-### Planned Improvements
-- Detailed 3D environment models and stylized Kitay-Gorod architecture
-- Electric bicycle (e-bike) movement mode
-- Expanded procedural generation rules and difficulty curves
-- Background process management for the compiled `.exe` backend
-- Sound design, UI polish, and performance optimization
+### Remaining Before Release
+- [ ] Replace placeholder building blocks with final detailed 3D Kitay-Gorod house models
+- [ ] Integrate final 3D character models for NPCs and pedestrians
+- [ ] Bundle Python server via PyInstaller with automatic background startup in the final Windows `.exe` build
 
 ---
 
@@ -115,7 +121,7 @@ The project separates visual presentation and physics from procedural generation
 
 ![Active Development](https://img.shields.io/badge/Active%20Development%20(MVP)-orange?style=flat)
 
-The project is currently in early active development, focusing on core movement mechanics and the Unity-to-Python JSON pipeline.
+All core gameplay mechanics, procedural backend generation, UI/UX, localization, save progression, and audio systems are complete and playable. Current work is focused on replacing prototype meshes with final 3D models for buildings and NPCs ahead of release packaging.
 
 ---
 

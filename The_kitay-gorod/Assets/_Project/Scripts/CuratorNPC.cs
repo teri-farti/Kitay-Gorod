@@ -8,124 +8,162 @@ public class CuratorNPC : MonoBehaviour
     public float talkDistance = 3.5f;
 
     private bool isNear = false;
-    private int dialogStep = 0;
-    private string currentReplica = "";
+    private bool dialogOpen = false;
+    private int lineIdx = 0;
+    private HumanoidProceduralAnim humanAnim;
 
-    private readonly string[] greetingQuestions = new string[]
+    private readonly string[] askOrderRu = new string[]
     {
-        "*Кхе-кхе...* Чё встал, салага? Чего надо-то? Закурить есть? Нет? Ну так выкладывай, зачем припёрся.",
-        "*Ик!* Опять ты? Лицо знакомое... Чё надо от меня?",
-        "*Выдыхает дым в сторону* Ну, и чё ты на меня уставился? Говори, чё надо.",
-        "*Потирает виски* Голова раскалывается... Давай быстрее, чё тебе надо?"
+        "Ну чё встал как памятник? Затягивай ремни. Есть коробка до адреса: {0}. Хватаешь или дальше ворон считать будешь?",
+        "Фух... *выдыхает дым* Слышь, курьер, руль в руки. Ждут посылку на {0}. Потащишь?",
+        "Опять без дела шатаешься? Тут клиент с {0} уже телефон оборвал. Берёшь заказ?"
     };
 
-    private readonly string[] orderGiveIntros = new string[]
+    private readonly string[] askOrderEn = new string[]
     {
-        "Работы захотел? На, держи коробку, клиент уже обзвонился. Тащи по адресу:",
-        "Заказ? Ну наконец-то хоть кто-то шевелится. Ноги в руки и дуй сюда:",
-        "Есть один пакет, только не разбей по дороге, а то из твоих копеек вычту. Адрес:",
-        "Ладно, хватай сумку. Времени в обрез, адрес такой:"
+        "Why standing like a statue? Strap in. Got a box heading to {0}. Taking it or counting crows?",
+        "Phew... *exhales smoke* Listen up, courier, grab the handlebars. Parcel waiting for {0}. You in?",
+        "Slacking off again? The client at {0} won't stop calling. Taking the order?"
     };
 
-    private readonly string[] alreadyBusyReplicas = new string[]
+    private readonly string[] busyRu = new string[]
     {
-        "*Кхе...* Ты чё дурака включаешь?! У тебя уже заказ висит! Вали доставляй!",
-        "*Ик!* Глаза протри, ты ещё прошлый пакет не отнёс! Марш отсюда!"
+        "Ты чё, издеваешься?! У тебя коробка на багажнике! Езжай давай, пока я тебе штраф за простой не влепил!",
+        "*Стряхивает пепел* Глаза разуй, у тебя заказ висит! Сначала этот сдай, потом за добавкой приходи."
+    };
+
+    private readonly string[] busyEn = new string[]
+    {
+        "Are you kidding me?! You already have a box on your rack! Ride out before I fine you for idling!",
+        "*Flicks ash* Open your eyes, you have an active order! Deliver that one first, then come back."
     };
 
     void Start()
     {
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
         if (playerTransform == null)
         {
             GameObject p = GameObject.FindGameObjectWithTag("Player");
             if (p != null) playerTransform = p.transform;
         }
+
+        humanAnim = GetComponent<HumanoidProceduralAnim>();
+        if (humanAnim == null) humanAnim = gameObject.AddComponent<HumanoidProceduralAnim>();
+        humanAnim.mode = HumanoidProceduralAnim.AnimMode.IdleNPC;
     }
 
+    void CloseDialog()
+    {
+        dialogOpen = false;
+        GameManager.ReleaseDialog(this);
+        if (humanAnim != null) humanAnim.SetTalking(false);
+    }
     void Update()
     {
         if (playerTransform == null || gameManager == null) return;
-
-        float dist = Vector3.Distance(transform.position, playerTransform.position);
-        isNear = dist <= talkDistance;
-
-        if (!isNear)
+        if (gameManager.IsInMenu() || gameManager.IsDayEnded())
         {
-            dialogStep = 0;
+            if (dialogOpen) CloseDialog();
             return;
         }
 
-        if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        isNear = Vector3.Distance(transform.position, playerTransform.position) <= talkDistance;
+        if (!isNear && dialogOpen) CloseDialog();
+
+        if (!GameManager.CanInteract(this))
         {
-            if (dialogStep == 0)
+            if (dialogOpen) CloseDialog();
+            return;
+        }
+
+        if (humanAnim != null) humanAnim.SetTalking(dialogOpen);
+
+        if (isNear && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        {
+            if (!dialogOpen)
             {
-                dialogStep = 1;
-                currentReplica = greetingQuestions[Random.Range(0, greetingQuestions.Length)];
-            }
-            else if (dialogStep == 1)
-            {
-                AskForOrder();
+                dialogOpen = true;
+                GameManager.ClaimDialog(this);
+                SoundFX.PlayTalk();
+                PickRandomLine();
             }
             else
             {
-                dialogStep = 0;
+                CloseDialog();
             }
         }
     }
 
-    void AskForOrder()
+    void PickRandomLine()
     {
-        dialogStep = 2;
+        int count = gameManager.HasActiveOrder() ? busyRu.Length : askOrderRu.Length;
+        lineIdx = Random.Range(0, count);
+    }
+
+    string BuildCurrentLine()
+    {
         if (gameManager.HasActiveOrder())
         {
-            currentReplica = alreadyBusyReplicas[Random.Range(0, alreadyBusyReplicas.Length)];
+            int idx = lineIdx % busyRu.Length;
+            return UITheme.IsEnglish ? busyEn[idx] : busyRu[idx];
         }
-        else
-        {
-            OrderData order = gameManager.GetPendingOrder();
-            string intro = orderGiveIntros[Random.Range(0, orderGiveIntros.Length)];
-            string addr = order != null ? order.delivery_point : "ул. Маросейка, д. 8";
-            gameManager.AssignOrderFromCurator();
-            currentReplica = $"{intro}\n>>> {addr} <<<\n(Доставить до {gameManager.FormatTime(gameManager.GetDeadlineHour())})";
-        }
+
+        OrderData pending = gameManager.GetPendingOrder();
+        string rawAddr = pending != null && !string.IsNullOrEmpty(pending.delivery_point)
+            ? pending.delivery_point
+            : UITheme.Tr("соседний переулок", "nearby alley");
+        string addr = UITheme.IsEnglish ? UITheme.TrAddress(rawAddr) : rawAddr;
+
+        int aIdx = lineIdx % askOrderRu.Length;
+        string tpl = UITheme.IsEnglish ? askOrderEn[aIdx] : askOrderRu[aIdx];
+        return string.Format(tpl, $"<b>{addr}</b>");
     }
 
     void OnGUI()
     {
-        if (gameManager != null && gameManager.IsDayEnded()) return;
+        if (gameManager == null || gameManager.IsDayEnded() || gameManager.IsInMenu()) return;
+        if (!GameManager.CanInteract(this)) return;
 
-        if (isNear && dialogStep == 0)
+        if (isNear && !dialogOpen)
         {
-            GUI.Box(new Rect(Screen.width / 2 - 140, Screen.height - 70, 280, 35), "Нажмите [E] — поговорить с Куратором");
+            UITheme.DrawHintPill(
+                UITheme.Tr("Нажмите [E] : поговорить с Куратором", "Press [E] : talk to Curator"),
+                UITheme.AccentGold);
+            return;
         }
 
-        if (dialogStep == 0) return;
+        if (!dialogOpen) return;
 
-        float w = 720f;
-        float h = 160f;
-        float x = (Screen.width - w) / 2f;
-        float y = Screen.height - h - 20f;
+        float w = 700f;
+        float h = 185f;
+        Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
+        UITheme.DrawPanel(box,
+            UITheme.Tr("КУРАТОР СМЕНЫ  •  ВЫДАЧА ЗАКАЗОВ", "SHIFT CURATOR  •  DISPATCH"),
+            UITheme.AccentGold);
+        UITheme.LabelBody(new Rect(box.x + 22f, box.y + 48f, w - 44f, 75f), BuildCurrentLine());
 
-        GUI.Box(new Rect(x, y, w, h), "КУРАТОР");
-        GUI.Label(new Rect(x + 20, y + 35, w - 40, 75), currentReplica);
-
-        if (dialogStep == 1)
+        if (!gameManager.HasActiveOrder())
         {
-            if (GUI.Button(new Rect(x + 20, y + h - 40, 240, 30), "Я за заказом [E]"))
+            if (UITheme.PrimaryButton(new Rect(box.x + 22f, box.y + h - 52f, 260f, 38f),
+                UITheme.Tr("ВЗЯТЬ КОРОБКУ И ЕХАТЬ", "TAKE PARCEL & RIDE"), UITheme.AccentGreen))
             {
-                AskForOrder();
+                SoundFX.PlayTalk();
+                gameManager.AssignOrderFromCurator();
+                CloseDialog();
             }
-            if (GUI.Button(new Rect(x + w - 160, y + h - 40, 140, 30), "Ничего, ухожу"))
+
+            if (UITheme.SecondaryButton(new Rect(box.x + 296f, box.y + h - 52f, 180f, 38f),
+                UITheme.Tr("Другой разговор", "Ask again")))
             {
-                dialogStep = 0;
+                SoundFX.PlayTalk();
+                PickRandomLine();
             }
         }
-        else if (dialogStep == 2)
+
+        if (UITheme.SecondaryButton(new Rect(box.x + w - 152f, box.y + h - 52f, 130f, 38f),
+            UITheme.Tr("Отойти [E]", "Leave [E]")))
         {
-            if (GUI.Button(new Rect(x + w - 180, y + h - 40, 160, 30), "Понял, погнал [E]"))
-            {
-                dialogStep = 0;
-            }
+            CloseDialog();
         }
     }
 }

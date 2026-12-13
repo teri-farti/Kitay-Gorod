@@ -6,11 +6,19 @@ public class PlayerController : MonoBehaviour
 {
     public GameManager gameManager;
 
-    [Header("Time")]
+    [Header("Штраф столкновения")]
     private float nextCollisionTime = 0f;
     public float collisionCooldown = 1.5f;
 
-    [Header("Dynamic Movement & Acceleration")]
+    [Header("Привязка к земле и режим скутера")]
+    public bool autoSnapFeetToGround = true;
+    public bool ridingScooter = true;
+    public float manualVisualYOffset = 0f;
+
+    [Header("Звук мотора скутера")]
+    [Range(0f, 1f)] public float motorMasterVolume = 0.45f;
+
+    [Header("Движение и разгон")]
     public float forwardSpeed = 16f;
     public float reverseSpeed = 7f;
     public float acceleration = 10f;
@@ -18,20 +26,14 @@ public class PlayerController : MonoBehaviour
     public float deceleration = 22f;
     public float turnSpeed = 160f;
 
-    [Header("Sprint & Stamina (Left Shift)")]
+    [Header("Спринт и Стамина (Left Shift)")]
     public float sprintMultiplier = 1.65f;
     public float maxStamina = 100f;
     public float staminaDrainRate = 5f;
     public float staminaRegenRate = 18f;
     public float staminaRegenDelay = 0.8f;
 
-    [Header("Double-Tap Dash (No Cooldown)")]
-    public float dashSpeed = 32f;
-    public float dashDuration = 0.14f;
-    public float doubleTapWindow = 0.25f;
-    public float dashStaminaCost = 4f;
-
-    [Header("Jump and Gravity")]
+    [Header("Прыжок и Гравитация")]
     public float jumpHeight = 1.6f;
     public float gravity = -25f;
 
@@ -40,36 +42,172 @@ public class PlayerController : MonoBehaviour
     private bool isFlying = false;
 
     private CharacterController controller;
-    private float currentSpeed;
-    private float verticalVelocity;
+    private ObstaclePoolManager obstaclePool;
+    private HumanoidProceduralAnim humanAnim;
+    private AudioSource motorAudio;
 
+    private float currentSpeed;
+    private float prevSpeed;
+    private float verticalVelocity;
     private float currentStamina;
     private float regenDelayTimer;
     private bool isExhausted;
-    private Texture2D barTexture;
 
-    private float dashTimer;
-    private bool isDashing;
-    private Vector3 dashDirection;
-
-    private float lastTapW = -1f;
-    private float lastTapA = -1f;
-    private float lastTapD = -1f;
-
+    private float baseForwardSpeed;
+    private float baseMaxStamina;
+    private float baseStaminaRegenRate;
+    private float baseStaminaDrainRate;
+    private Vector3 initialSpawnPos;
+    private Quaternion initialSpawnRot;
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        controller.skinWidth = 0.02f;
+
+        obstaclePool = FindFirstObjectByType<ObstaclePoolManager>();
+
+        baseForwardSpeed = forwardSpeed;
+        baseMaxStamina = maxStamina;
+        baseStaminaRegenRate = staminaRegenRate;
+        baseStaminaDrainRate = staminaDrainRate;
+
+        SnapPlayerGroundAndMesh();
+
+        initialSpawnPos = transform.position;
+        initialSpawnRot = transform.rotation;
         currentStamina = maxStamina;
 
-        barTexture = new Texture2D(1, 1);
-        barTexture.SetPixel(0, 0, Color.white);
-        barTexture.Apply();
+        humanAnim = GetComponent<HumanoidProceduralAnim>();
+        if (humanAnim == null) humanAnim = gameObject.AddComponent<HumanoidProceduralAnim>();
+        humanAnim.mode = ridingScooter
+            ? HumanoidProceduralAnim.AnimMode.ScooterRider
+            : HumanoidProceduralAnim.AnimMode.PlayerRunner;
+
+        SetupMotorAudio();
     }
 
+    void Start()
+    {
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
+        if (obstaclePool == null) obstaclePool = FindFirstObjectByType<ObstaclePoolManager>();
+    }
+
+    void SetupMotorAudio()
+    {
+        motorAudio = gameObject.AddComponent<AudioSource>();
+        motorAudio.clip = SoundFX.GetScooterLoopClip();
+        motorAudio.loop = true;
+        motorAudio.spatialBlend = 0f;
+        motorAudio.volume = 0f;
+        motorAudio.pitch = 0.8f;
+        motorAudio.Play();
+    }
+
+    void UpdateMotorSound(float dt, bool activeInput, bool sprinting)
+    {
+        if (motorAudio == null) return;
+
+        if (isFlying || (gameManager != null && (gameManager.IsInMenu() || gameManager.IsDayEnded())))
+        {
+            motorAudio.volume = Mathf.MoveTowards(motorAudio.volume, 0f, dt * 3f);
+            return;
+        }
+
+        float absSpd = Mathf.Abs(currentSpeed);
+        float maxPossible = Mathf.Max(1f, forwardSpeed * sprintMultiplier);
+        float speedRatio = Mathf.Clamp01(absSpd / maxPossible);
+
+        bool isAccelerating = activeInput && (absSpd > prevSpeed + 0.02f);
+        float accelBoost = isAccelerating ? 0.22f : 0f;
+        float sprintBoost = sprinting ? 0.14f : 0f;
+
+        float targetPitch = 0.78f + speedRatio * 1.15f + accelBoost + sprintBoost;
+        float targetVol = (0.14f + speedRatio * 0.72f + (isAccelerating ? 0.14f : 0f)) * motorMasterVolume;
+
+        motorAudio.pitch = Mathf.Lerp(motorAudio.pitch, targetPitch, dt * 8f);
+        motorAudio.volume = Mathf.Lerp(motorAudio.volume, targetVol, dt * 8f);
+    }
+
+    void SnapPlayerGroundAndMesh()
+    {
+        if (!autoSnapFeetToGround) return;
+
+        if (Physics.Raycast(transform.position + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 10f))
+        {
+            float capsuleBottomLocal = controller.center.y - controller.height * 0.5f;
+            controller.enabled = false;
+            Vector3 p = transform.position;
+            p.y = hit.point.y - capsuleBottomLocal + 0.02f;
+            transform.position = p;
+            controller.enabled = true;
+        }
+
+        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        if (rends != null && rends.Length > 0)
+        {
+            bool hasBounds = false;
+            Bounds b = new Bounds();
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (PlayerHasOrderBox(rends[i].gameObject)) continue;
+                if (!hasBounds) { b = rends[i].bounds; hasBounds = true; }
+                else b.Encapsulate(rends[i].bounds);
+            }
+
+            if (hasBounds)
+            {
+                float capsuleWorldBottom = transform.position.y + controller.center.y - controller.height * 0.5f;
+                float diff = capsuleWorldBottom - b.min.y + manualVisualYOffset;
+                if (Mathf.Abs(diff) > 0.01f && Mathf.Abs(diff) < 2.5f)
+                {
+                    for (int c = 0; c < transform.childCount; c++)
+                    {
+                        Transform child = transform.GetChild(c);
+                        if (child.GetComponent<Camera>() != null) continue;
+                        child.localPosition += new Vector3(0f, diff, 0f);
+                    }
+                }
+            }
+        }
+    }
+
+    bool PlayerHasOrderBox(GameObject go)
+    {
+        return gameManager != null && gameManager.playerOrderBox != null &&
+               (go == gameManager.playerOrderBox || go.transform.IsChildOf(gameManager.playerOrderBox.transform));
+    }
+
+    public void ApplyDrinkLevels(int flashLvl, int pinaLvl, int whiskeyLvl, int jagerLvl)
+    {
+        maxStamina = baseMaxStamina + flashLvl * 25f;
+        staminaRegenRate = baseStaminaRegenRate + pinaLvl * 5f;
+        forwardSpeed = baseForwardSpeed + whiskeyLvl * 2.5f + jagerLvl * 1.2f;
+        staminaDrainRate = Mathf.Max(1.5f, baseStaminaDrainRate * Mathf.Pow(0.8f, jagerLvl));
+        currentStamina = maxStamina;
+    }
+
+    public void TeleportToStart()
+    {
+        if (controller != null) controller.enabled = false;
+        transform.SetPositionAndRotation(initialSpawnPos, initialSpawnRot);
+        currentSpeed = 0f;
+        prevSpeed = 0f;
+        verticalVelocity = 0f;
+        currentStamina = maxStamina;
+        isExhausted = false;
+        if (controller != null) controller.enabled = true;
+        if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
+    }
     void Update()
     {
-        if (Keyboard.current == null)
+        if (Keyboard.current == null) return;
+
+        if (gameManager != null && (gameManager.IsInMenu() || gameManager.IsDayEnded()))
+        {
+            if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
+            UpdateMotorSound(Time.unscaledDeltaTime, false, false);
             return;
+        }
 
         float deltaTime = Time.deltaTime;
 
@@ -78,58 +216,40 @@ public class PlayerController : MonoBehaviour
             isFlying = !isFlying;
             verticalVelocity = 0f;
             currentSpeed = 0f;
-            isDashing = false;
         }
 
         if (isFlying)
         {
             HandleDebugFly(deltaTime);
+            if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
+            UpdateMotorSound(deltaTime, false, false);
             return;
         }
 
         bool grounded = controller.isGrounded;
         if (grounded && verticalVelocity < 0f)
-            verticalVelocity = -2f;
+            verticalVelocity = -3.5f;
 
         if (grounded && Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            SoundFX.PlayJump();
+        }
 
         verticalVelocity += gravity * deltaTime;
 
-        if (isDashing)
-        {
-            dashTimer -= deltaTime;
-            controller.Move(
-                dashDirection * dashSpeed * deltaTime +
-                Vector3.up * verticalVelocity * deltaTime
-            );
-
-            if (dashTimer <= 0f)
-                isDashing = false;
-
-            return;
-        }
-
-        CheckDoubleTapDash();
-        if (isDashing)
-            return;
-
         float forwardInput = 0f;
-        if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed)
-            forwardInput += 1f;
-        if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed)
-            forwardInput -= 1f;
+        if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) forwardInput += 1f;
+        if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) forwardInput -= 1f;
 
         float turnInput = 0f;
-        if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
-            turnInput -= 1f;
-        if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
-            turnInput += 1f;
+        if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) turnInput -= 1f;
+        if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) turnInput += 1f;
 
-        float dynamicTurn = turnInput * turnSpeed * deltaTime;
-        transform.Rotate(0f, dynamicTurn, 0f);
+        transform.Rotate(0f, turnInput * turnSpeed * deltaTime, 0f);
 
-        bool wantsSprint = Keyboard.current.leftShiftKey.isPressed && Mathf.Abs(forwardInput) > 0.01f;
+        bool hasThrottle = Mathf.Abs(forwardInput) > 0.01f;
+        bool wantsSprint = Keyboard.current.leftShiftKey.isPressed && hasThrottle;
         bool isSprinting = false;
 
         if (wantsSprint && !isExhausted && currentStamina > 0f)
@@ -152,10 +272,7 @@ public class PlayerController : MonoBehaviour
             }
             else if (currentStamina < maxStamina)
             {
-                currentStamina += staminaRegenRate * deltaTime;
-                if (currentStamina >= maxStamina)
-                    currentStamina = maxStamina;
-
+                currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenRate * deltaTime);
                 if (isExhausted && currentStamina >= maxStamina * 0.2f)
                     isExhausted = false;
             }
@@ -166,26 +283,42 @@ public class PlayerController : MonoBehaviour
             ? forwardInput * forwardSpeed * speedMult
             : forwardInput * reverseSpeed * speedMult;
 
-        float speedChange;
-        if (Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed))
-        {
-            speedChange = isSprinting ? sprintAcceleration : acceleration;
-        }
-        else
-        {
-            speedChange = deceleration;
-        }
+        float speedChange = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed)
+            ? (isSprinting ? sprintAcceleration : acceleration)
+            : deceleration;
 
-        currentSpeed = Mathf.MoveTowards(
-            currentSpeed,
-            targetSpeed,
-            speedChange * deltaTime
-        );
+        prevSpeed = Mathf.Abs(currentSpeed);
+        currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedChange * deltaTime);
 
         controller.Move(
             transform.forward * currentSpeed * deltaTime +
             Vector3.up * verticalVelocity * deltaTime
         );
+
+        UpdateMotorSound(deltaTime, hasThrottle, isSprinting);
+
+        if (humanAnim != null)
+        {
+            humanAnim.SetMoveSpeed(Mathf.Abs(currentSpeed));
+            humanAnim.SetTurnAmount(turnInput);
+        }
+
+        CheckMovingObstacleCollision();
+    }
+
+    private void CheckMovingObstacleCollision()
+    {
+        if (isFlying || Time.time < nextCollisionTime || obstaclePool == null) return;
+
+        if (obstaclePool.CheckMovingObstacleHitPlayer(transform.position, controller.radius, 1.8f))
+            TriggerObstaclePenalty();
+    }
+
+    private void TriggerObstaclePenalty()
+    {
+        SoundFX.PlayHit();
+        if (gameManager != null) gameManager.ApplyPenalty();
+        nextCollisionTime = Time.time + collisionCooldown;
     }
 
     private void HandleDebugFly(float deltaTime)
@@ -203,106 +336,47 @@ public class PlayerController : MonoBehaviour
         if (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.cKey.isPressed) up -= 1f;
 
         transform.Rotate(0f, turn * turnSpeed * deltaTime, 0f);
-
         float mult = Keyboard.current.leftShiftKey.isPressed ? 2.2f : 1f;
-        Vector3 move = (transform.forward * forward + Vector3.up * up) * debugFlySpeed * mult;
-        transform.position += move * deltaTime;
-    }
-
-    private void CheckDoubleTapDash()
-    {
-        if (isDashing || currentStamina < dashStaminaCost)
-            return;
-
-        bool holdingForward = Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed;
-
-        if (Keyboard.current.wKey.wasPressedThisFrame)
-        {
-            if (Time.time - lastTapW <= doubleTapWindow)
-                StartDash(transform.forward, true);
-            lastTapW = Time.time;
-        }
-
-        if (Keyboard.current.aKey.wasPressedThisFrame)
-        {
-            if (Time.time - lastTapA <= doubleTapWindow)
-            {
-                Vector3 dir = holdingForward
-                    ? (transform.forward - transform.right).normalized
-                    : -transform.right;
-                StartDash(dir, holdingForward);
-            }
-            lastTapA = Time.time;
-        }
-
-        if (Keyboard.current.dKey.wasPressedThisFrame)
-        {
-            if (Time.time - lastTapD <= doubleTapWindow)
-            {
-                Vector3 dir = holdingForward
-                    ? (transform.forward + transform.right).normalized
-                    : transform.right;
-                StartDash(dir, holdingForward);
-            }
-            lastTapD = Time.time;
-        }
-    }
-
-    private void StartDash(Vector3 direction, bool preserveForwardMomentum)
-    {
-        dashDirection = direction.normalized;
-        isDashing = true;
-        dashTimer = dashDuration;
-
-        if (preserveForwardMomentum)
-            currentSpeed = Mathf.Max(currentSpeed, forwardSpeed);
-
-        currentStamina = Mathf.Max(0f, currentStamina - dashStaminaCost);
-        regenDelayTimer = staminaRegenDelay;
-        if (currentStamina <= 0f)
-            isExhausted = true;
+        transform.position += (transform.forward * forward + Vector3.up * up) * debugFlySpeed * mult * deltaTime;
     }
 
     void OnGUI()
     {
-        float barX = 10f;
-        float barY = 145f;
-        float barWidth = 360f;
-        float barHeight = 22f;
+        if (gameManager != null && (gameManager.IsInMenu() || gameManager.IsDayEnded())) return;
 
-        GUI.color = new Color(0f, 0f, 0f, 0.7f);
-        GUI.DrawTexture(new Rect(barX, barY, barWidth, barHeight), barTexture);
+        Rect card = new Rect(16f, 182f, 390f, 34f);
+        UITheme.FillRect(new Rect(card.x + 3f, card.y + 4f, card.width, card.height), new Color(0f, 0f, 0f, 0.45f));
+        UITheme.FillRect(card, UITheme.BgDark);
 
-        float fillRatio = Mathf.Clamp01(currentStamina / maxStamina);
-        GUI.color = isExhausted
-            ? new Color(0.85f, 0.25f, 0.25f, 0.95f)
-            : new Color(0.2f, 0.85f, 0.35f, 0.95f);
+        float ratio = Mathf.Clamp01(currentStamina / Mathf.Max(1f, maxStamina));
+        Color barCol = isExhausted ? UITheme.AccentRed : Color.Lerp(UITheme.AccentGold, UITheme.AccentGreen, ratio);
 
-        GUI.DrawTexture(new Rect(barX + 2f, barY + 2f, (barWidth - 4f) * fillRatio, barHeight - 4f), barTexture);
+        Rect inner = new Rect(card.x + 5f, card.y + 5f, (card.width - 10f) * ratio, card.height - 10f);
+        UITheme.FillRect(inner, barCol);
+        UITheme.DrawOutline(card, 1.5f, new Color(0.55f, 0.43f, 0.28f, 0.75f));
 
-        GUI.color = Color.white;
-        GUIStyle style = new GUIStyle(GUI.skin.label);
-        style.alignment = TextAnchor.MiddleCenter;
-        style.fontStyle = FontStyle.Bold;
-        GUI.Label(new Rect(barX, barY, barWidth, barHeight), $"СТАМИНА: {Mathf.CeilToInt(currentStamina)}%", style);
+        int curS = Mathf.CeilToInt(currentStamina);
+        int maxS = Mathf.CeilToInt(maxStamina);
+
+        UITheme.LabelCentered(card, $"{curS} / {maxS}", UITheme.TextLight);
+
 
         if (isFlying)
         {
-            GUI.Box(new Rect(10f, 175f, 360f, 28f), "DEBUG FLY [F]: Space Вверх | Ctrl Вниз | Shift Быстрее");
+            Rect flyRect = new Rect(16f, 222f, 390f, 28f);
+            UITheme.FillRect(flyRect, UITheme.BgCard);
+            UITheme.DrawOutline(flyRect, 1f, UITheme.AccentCyan);
+            UITheme.LabelCentered(flyRect,
+                UITheme.Tr("СВОБОДНАЯ КАМЕРА [F] : Space / Ctrl / Shift", "FREE CAMERA [F] : Space / Ctrl / Shift"),
+                UITheme.AccentCyan);
         }
     }
 
+
     void OnControllerColliderHit(ControllerColliderHit hit)
     {
-        if (isFlying || !hit.collider.CompareTag("Obstacle"))
-            return;
-
-        if (Time.time < nextCollisionTime)
-            return;
-
-        if (gameManager != null)
-            gameManager.ApplyPenalty();
-
-        nextCollisionTime = Time.time + collisionCooldown;
+        if (isFlying || !hit.collider.CompareTag("Obstacle")) return;
+        if (Time.time < nextCollisionTime) return;
+        TriggerObstaclePenalty();
     }
 }

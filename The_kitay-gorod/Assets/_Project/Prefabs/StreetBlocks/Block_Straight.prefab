@@ -3328,10 +3328,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f6dfdfeee3393a42ba1a5d6ddbdd245, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StreetBlock
-  addressText: {fileID: 8476838570773879174}
-  street: 
-  house: 
-  fullAddress: 
+  signText: {fileID: 8476838570773879174}
 --- !u!1 &8965990904258158996
 GameObject:
   m_ObjectHideFlags: 0

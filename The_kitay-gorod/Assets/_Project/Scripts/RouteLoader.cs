@@ -54,6 +54,7 @@ public class RoutesResponse
 {
     public OrderData order;
     public SingleRouteData[] routes;
+    public ObstacleSlotData[] obstacles;
 }
 
 public class RouteLoader : MonoBehaviour
@@ -63,6 +64,7 @@ public class RouteLoader : MonoBehaviour
     public Transform generatedParent;
     public GameManager gameManager;
     public MapTable3D mapTable3D;
+    public ObstaclePoolManager obstaclePoolManager;
 
     private string serverUrl = "http://127.0.0.1:5000/generate";
 
@@ -70,6 +72,9 @@ public class RouteLoader : MonoBehaviour
     {
         if (mapTable3D == null)
             mapTable3D = FindFirstObjectByType<MapTable3D>();
+
+        if (obstaclePoolManager == null)
+            obstaclePoolManager = FindFirstObjectByType<ObstaclePoolManager>();
 
         StartCoroutine(LoadRoutes());
     }
@@ -108,6 +113,10 @@ public class RouteLoader : MonoBehaviour
                 mapTable3D.Build3DMap(response.routes);
             }
 
+            if (obstaclePoolManager != null && response.obstacles != null)
+            {
+                obstaclePoolManager.SetObstacleSlots(response.obstacles);
+            }
         }
     }
 
