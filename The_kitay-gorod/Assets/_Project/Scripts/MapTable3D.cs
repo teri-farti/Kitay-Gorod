@@ -27,6 +27,7 @@ public class MapTable3D : MonoBehaviour
     private float cachedCenterZ;
     private float cachedScale;
     private bool mapReady = false;
+    private readonly List<Material> ownedMaterials = new List<Material>();
 
     private class StreetSegment
     {
@@ -87,7 +88,9 @@ public class MapTable3D : MonoBehaviour
             startHubCaptured = true;
         }
 
-        if (mapHolder != null) Destroy(mapHolder);
+        if (mapHolder != null) Release(mapHolder);
+        foreach (Material material in ownedMaterials) Release(material);
+        ownedMaterials.Clear();
         mapHolder = new GameObject("WallMap_Container");
         mapHolder.transform.SetParent(origin, false);
 
@@ -103,6 +106,17 @@ public class MapTable3D : MonoBehaviour
         float minX = cachedStartHubWorld.x, maxX = cachedStartHubWorld.x;
         float minZ = cachedStartHubWorld.z, maxZ = cachedStartHubWorld.z;
         bool hasBlocks = false;
+        BaseDistrict district = FindFirstObjectByType<BaseDistrict>();
+        if (district != null)
+        foreach (var footprint in district.footprints)
+        {
+            hasBlocks = true;
+            float radius = Mathf.Max(footprint.size.x, footprint.size.z) * .5f;
+            minX = Mathf.Min(minX, footprint.center.x - radius);
+            maxX = Mathf.Max(maxX, footprint.center.x + radius);
+            minZ = Mathf.Min(minZ, footprint.center.z - radius);
+            maxZ = Mathf.Max(maxZ, footprint.center.z + radius);
+        }
 
         foreach (var route in routes)
         {
@@ -126,7 +140,6 @@ public class MapTable3D : MonoBehaviour
         mapReady = true;
 
         Material cobbleMat = roadMaterial != null ? roadMaterial : CreateMat(new Color(0.42f, 0.36f, 0.30f));
-        Material hubRoadMat = CreateMat(new Color(0.48f, 0.40f, 0.31f));
         Material borderRoadMat = CreateMat(new Color(0.24f, 0.20f, 0.17f));
         Material buildingWallMat = CreateMat(new Color(0.31f, 0.23f, 0.19f));
         Material buildingRoofMat = CreateMat(new Color(0.46f, 0.26f, 0.21f));
@@ -138,13 +151,28 @@ public class MapTable3D : MonoBehaviour
         bool targetHighlighted = false;
         float stripWidth = Mathf.Clamp(15f * cachedScale, 0.036f, 0.085f);
 
-        Vector3 hubLocal = new Vector3(
-            (cachedStartHubWorld.x - cachedCenterX) * cachedScale,
-            (cachedStartHubWorld.z - cachedCenterZ) * cachedScale,
-            -0.014f
-        );
-
-        CreateStartHubAreaAndBuildings(hubLocal, stripWidth, hubRoadMat, borderRoadMat);
+        if (district != null)
+        foreach (var footprint in district.footprints)
+        {
+            var model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Release(model.GetComponent<Collider>());
+            model.name = footprint.road ? "AuthoredRoad" : footprint.park ? "GorkaPark" : "AuthoredBuilding";
+            model.transform.SetParent(mapHolder.transform, false);
+            model.transform.localPosition = new Vector3((footprint.center.x - cachedCenterX) * cachedScale,
+                (footprint.center.z - cachedCenterZ) * cachedScale, footprint.road ? -.014f : -.035f);
+            model.transform.localRotation = Quaternion.Euler(0, 0, -footprint.rotation.eulerAngles.y);
+            model.transform.localScale = new Vector3(footprint.size.x * cachedScale, footprint.size.z * cachedScale, footprint.road ? .008f : .035f);
+            model.GetComponent<Renderer>().sharedMaterial = footprint.road ? cobbleMat : footprint.park ? CreateMat(new Color(.2f, .46f, .25f)) : buildingWallMat;
+            if (!string.IsNullOrEmpty(footprint.title))
+                CreateStreetLabel(footprint.park && UITheme.IsEnglish ? "Gorka Park" : footprint.title,
+                    model.transform.localPosition + new Vector3(0, .04f, -.06f), 0);
+        }
+        if (targetWorldPos.HasValue)
+        {
+            CreateTargetBeacon(new Vector3((targetWorldPos.Value.x - cachedCenterX) * cachedScale,
+                (targetWorldPos.Value.z - cachedCenterZ) * cachedScale, -.014f), stripWidth, targetMat);
+            targetHighlighted = true;
+        }
 
         foreach (var route in routes)
         {
@@ -158,12 +186,7 @@ public class MapTable3D : MonoBehaviour
                 BlockData block = route.blocks[bIdx];
                 Vector3 localPos = new Vector3((block.x - cachedCenterX) * cachedScale, (block.z - cachedCenterZ) * cachedScale, -0.014f);
 
-                if (bIdx == 0)
-                {
-                    CreateRoadRibbon(hubLocal, localPos, stripWidth * 1.15f, -0.010f, borderRoadMat);
-                    CreateRoadRibbon(hubLocal, localPos, stripWidth * 0.88f, -0.016f, hubRoadMat);
-                }
-                else if (prevPos.HasValue)
+                if (prevPos.HasValue)
                 {
                     CreateRoadRibbon(prevPos.Value, localPos, stripWidth * 1.28f, -0.010f, borderRoadMat);
                     CreateRoadRibbon(prevPos.Value, localPos, stripWidth, -0.016f, cobbleMat);
@@ -197,12 +220,12 @@ public class MapTable3D : MonoBehaviour
                 else if (block.type == "end")
                 {
                     GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    Destroy(cap.GetComponent<Collider>());
+                    Release(cap.GetComponent<Collider>());
                     cap.transform.SetParent(mapHolder.transform, false);
                     cap.transform.localPosition = new Vector3(localPos.x, localPos.y, -0.020f);
                     cap.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     cap.transform.localScale = new Vector3(stripWidth * 1.35f, 0.012f, stripWidth * 1.35f);
-                    cap.GetComponent<Renderer>().material = endMat;
+                    cap.GetComponent<Renderer>().sharedMaterial = endMat;
                 }
 
                 if (!string.IsNullOrEmpty(block.street) && block.type != "end")
@@ -218,11 +241,11 @@ public class MapTable3D : MonoBehaviour
         }
 
         GameObject pSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(pSphere.GetComponent<Collider>());
+        Release(pSphere.GetComponent<Collider>());
         pSphere.name = "PlayerMapPin";
         pSphere.transform.SetParent(mapHolder.transform, false);
         pSphere.transform.localScale = new Vector3(stripWidth * 1.6f, stripWidth * 1.6f, stripWidth * 1.6f);
-        pSphere.GetComponent<Renderer>().material = pinPlayerMat;
+        pSphere.GetComponent<Renderer>().sharedMaterial = pinPlayerMat;
         playerPin = pSphere.transform;
 
         PlaceLabelsCleanly(segments);
@@ -243,77 +266,13 @@ public class MapTable3D : MonoBehaviour
             float hDepth = 0.022f + ((seed + (s > 0 ? 1 : 0)) % 3) * 0.005f;
 
             GameObject house = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(house.GetComponent<Collider>());
+            Release(house.GetComponent<Collider>());
             house.transform.SetParent(mapHolder.transform, false);
             house.transform.localPosition = new Vector3(bPos.x, bPos.y, -hDepth * 0.5f - 0.008f);
             house.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
             house.transform.localScale = new Vector3(bLen, bWid, hDepth);
-            house.GetComponent<Renderer>().material = ((seed + s) % 2 == 0) ? roofMat : wallMat;
+            house.GetComponent<Renderer>().sharedMaterial = ((seed + s) % 2 == 0) ? roofMat : wallMat;
         }
-    }
-
-    void CreateStartHubAreaAndBuildings(Vector3 hubLocal, float stripWidth, Material hubRoadMat, Material borderMat)
-    {
-        float hubWorldRingR = Mathf.Max(85f * cachedScale, stripWidth * 3.8f);
-
-        for (int i = 0; i < 16; i++)
-        {
-            float a1 = (i / 16f) * Mathf.PI * 2f;
-            float a2 = ((i + 1) / 16f) * Mathf.PI * 2f;
-            Vector3 p1 = hubLocal + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * (hubWorldRingR * 0.55f);
-            Vector3 p2 = hubLocal + new Vector3(Mathf.Cos(a2), Mathf.Sin(a2), 0f) * (hubWorldRingR * 0.55f);
-            CreateRoadRibbon(p1, p2, stripWidth * 0.95f, -0.015f, hubRoadMat);
-        }
-
-        float plazaRadius = Mathf.Max(stripWidth * 4.0f, 0.20f);
-
-        GameObject outerPlaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Destroy(outerPlaza.GetComponent<Collider>());
-        outerPlaza.transform.SetParent(mapHolder.transform, false);
-        outerPlaza.transform.localPosition = new Vector3(hubLocal.x, hubLocal.y, -0.012f);
-        outerPlaza.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        outerPlaza.transform.localScale = new Vector3(plazaRadius * 1.18f, 0.010f, plazaRadius * 1.18f);
-        outerPlaza.GetComponent<Renderer>().material = borderMat;
-
-        GameObject innerPlaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Destroy(innerPlaza.GetComponent<Collider>());
-        innerPlaza.transform.SetParent(mapHolder.transform, false);
-        innerPlaza.transform.localPosition = new Vector3(hubLocal.x, hubLocal.y, -0.018f);
-        innerPlaza.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        innerPlaza.transform.localScale = new Vector3(plazaRadius, 0.012f, plazaRadius);
-        innerPlaza.GetComponent<Renderer>().material = hubRoadMat;
-
-        Material mainBaseMat = CreateMat(new Color(0.85f, 0.67f, 0.36f));
-        Material subBaseMat = CreateMat(new Color(0.62f, 0.36f, 0.25f));
-
-        CreateHubBuildingCube(hubLocal, stripWidth * 1.8f, stripWidth * 1.4f, 0.036f, 0f, mainBaseMat);
-        CreateHubBuildingCube(hubLocal + new Vector3(-plazaRadius * 0.36f, plazaRadius * 0.22f, 0f), stripWidth * 1.2f, stripWidth * 0.95f, 0.028f, 18f, subBaseMat);
-        CreateHubBuildingCube(hubLocal + new Vector3(plazaRadius * 0.36f, -plazaRadius * 0.20f, 0f), stripWidth * 1.25f, stripWidth * 0.9f, 0.028f, -24f, subBaseMat);
-        CreateHubBuildingCube(hubLocal + new Vector3(plazaRadius * 0.28f, plazaRadius * 0.30f, 0f), stripWidth * 0.95f, stripWidth * 0.95f, 0.025f, 40f, subBaseMat);
-
-        GameObject baseLabel = new GameObject("Label_StartBase");
-        baseLabel.transform.SetParent(mapHolder.transform, false);
-        baseLabel.transform.localPosition = new Vector3(hubLocal.x, hubLocal.y, -0.068f);
-        TextMeshPro tmp = baseLabel.AddComponent<TextMeshPro>();
-        tmp.text = UITheme.Tr("БАЗА • БАР", "BASE • BAR");
-        tmp.fontSize = 0.28f;
-        tmp.fontStyle = FontStyles.Bold;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = new Color(1f, 0.88f, 0.55f);
-        tmp.outlineWidth = 0.26f;
-        tmp.outlineColor = new Color(0.10f, 0.07f, 0.05f);
-        tmp.rectTransform.sizeDelta = new Vector2(1.4f, 0.2f);
-    }
-
-    void CreateHubBuildingCube(Vector3 pos, float sx, float sy, float depth, float rotZ, Material mat)
-    {
-        GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(b.GetComponent<Collider>());
-        b.transform.SetParent(mapHolder.transform, false);
-        b.transform.localPosition = new Vector3(pos.x, pos.y, -depth * 0.5f - 0.018f);
-        b.transform.localRotation = Quaternion.Euler(0f, 0f, rotZ);
-        b.transform.localScale = new Vector3(sx, sy, depth);
-        b.GetComponent<Renderer>().material = mat;
     }
 
     void BuildFrameAndBackdrop()
@@ -324,25 +283,25 @@ public class MapTable3D : MonoBehaviour
         Material parchmentDarkMat = CreateMat(new Color(0.14f, 0.12f, 0.10f));
 
         GameObject woodBack = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(woodBack.GetComponent<Collider>());
+        Release(woodBack.GetComponent<Collider>());
         woodBack.transform.SetParent(mapHolder.transform, false);
         woodBack.transform.localPosition = new Vector3(0f, 0f, 0.032f);
         woodBack.transform.localScale = new Vector3(full + 0.22f, full + 0.32f, 0.026f);
-        woodBack.GetComponent<Renderer>().material = woodFrameMat;
+        woodBack.GetComponent<Renderer>().sharedMaterial = woodFrameMat;
 
         GameObject brassTrim = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(brassTrim.GetComponent<Collider>());
+        Release(brassTrim.GetComponent<Collider>());
         brassTrim.transform.SetParent(mapHolder.transform, false);
         brassTrim.transform.localPosition = new Vector3(0f, -0.03f, 0.024f);
         brassTrim.transform.localScale = new Vector3(full + 0.06f, full + 0.06f, 0.022f);
-        brassTrim.GetComponent<Renderer>().material = brassTrimMat;
+        brassTrim.GetComponent<Renderer>().sharedMaterial = brassTrimMat;
 
         GameObject canvasBoard = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(canvasBoard.GetComponent<Collider>());
+        Release(canvasBoard.GetComponent<Collider>());
         canvasBoard.transform.SetParent(mapHolder.transform, false);
         canvasBoard.transform.localPosition = new Vector3(0f, -0.03f, 0.015f);
         canvasBoard.transform.localScale = new Vector3(full, full, 0.018f);
-        canvasBoard.GetComponent<Renderer>().material = parchmentDarkMat;
+        canvasBoard.GetComponent<Renderer>().sharedMaterial = parchmentDarkMat;
 
         for (int i = -3; i <= 3; i++)
         {
@@ -350,18 +309,18 @@ public class MapTable3D : MonoBehaviour
             Material gridMat = CreateMat(new Color(0.22f, 0.19f, 0.16f));
 
             GameObject hLine = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(hLine.GetComponent<Collider>());
+            Release(hLine.GetComponent<Collider>());
             hLine.transform.SetParent(mapHolder.transform, false);
             hLine.transform.localPosition = new Vector3(0f, pos - 0.03f, 0.004f);
             hLine.transform.localScale = new Vector3(full * 0.96f, 0.006f, 0.004f);
-            hLine.GetComponent<Renderer>().material = gridMat;
+            hLine.GetComponent<Renderer>().sharedMaterial = gridMat;
 
             GameObject vLine = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(vLine.GetComponent<Collider>());
+            Release(vLine.GetComponent<Collider>());
             vLine.transform.SetParent(mapHolder.transform, false);
             vLine.transform.localPosition = new Vector3(pos, -0.03f, 0.004f);
             vLine.transform.localScale = new Vector3(0.006f, full * 0.96f, 0.004f);
-            vLine.GetComponent<Renderer>().material = gridMat;
+            vLine.GetComponent<Renderer>().sharedMaterial = gridMat;
         }
 
         GameObject titleObj = new GameObject("MapHeaderTitle");
@@ -394,30 +353,30 @@ public class MapTable3D : MonoBehaviour
 
         float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
         GameObject seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(seg.GetComponent<Collider>());
+        Release(seg.GetComponent<Collider>());
         seg.transform.SetParent(mapHolder.transform, false);
         seg.transform.localPosition = mid;
         seg.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
         seg.transform.localScale = new Vector3(len + width * 0.65f, width, 0.016f);
-        seg.GetComponent<Renderer>().material = mat;
+        seg.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     void CreateTargetBeacon(Vector3 localPos, float stripWidth, Material targetMat)
     {
         GameObject pin = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(pin.GetComponent<Collider>());
+        Release(pin.GetComponent<Collider>());
         pin.transform.SetParent(mapHolder.transform, false);
         pin.transform.localPosition = new Vector3(localPos.x, localPos.y, -0.058f);
         pin.transform.localScale = new Vector3(stripWidth * 2.2f, stripWidth * 2.2f, stripWidth * 2.2f);
-        pin.GetComponent<Renderer>().material = targetMat;
+        pin.GetComponent<Renderer>().sharedMaterial = targetMat;
 
         GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Destroy(ring.GetComponent<Collider>());
+        Release(ring.GetComponent<Collider>());
         ring.transform.SetParent(mapHolder.transform, false);
         ring.transform.localPosition = new Vector3(localPos.x, localPos.y, -0.036f);
         ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         ring.transform.localScale = new Vector3(0.16f, 0.008f, 0.16f);
-        ring.GetComponent<Renderer>().material = CreateMat(new Color(0.95f, 0.42f, 0.20f));
+        ring.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.95f, 0.42f, 0.20f));
         targetPulseRing = ring.transform;
     }
 
@@ -486,13 +445,26 @@ public class MapTable3D : MonoBehaviour
             .Replace("Спасоглинищевский", "Спасоглин.");
     }
 
+    static void Release(UnityEngine.Object obj)
+    {
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
+    }
+
     Material CreateMat(Color col)
     {
         Shader sh = Shader.Find("Universal Render Pipeline/Lit");
         if (sh == null) sh = Shader.Find("Standard");
         Material m = new Material(sh);
         m.color = col;
+        ownedMaterials.Add(m);
         return m;
+    }
+
+    void OnDestroy()
+    {
+        if (mapHolder != null) Release(mapHolder);
+        foreach (Material material in ownedMaterials) Release(material);
     }
 
     void CreateStreetLabel(string streetName, Vector3 localPos, float angleZ)

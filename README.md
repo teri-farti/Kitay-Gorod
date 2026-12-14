@@ -40,6 +40,10 @@ This project is developed as a **pet project / portfolio project** by **tf_game*
 - **Collision Risk:** Hitting cars, pedestrians, trash bins, or bushes costs valuable in-game shift minutes (mitigated by armor upgrades)
 
 ### World, UI & Audio
+- **Authored district (`BaseDistrict`):** The existing scene roads, sidewalks and building footprints appear on the wall map alongside generated streets. The map uses the scene layout rather than invented radial shortcuts, and marks SPAR, Gorka Park, the player and deliveries.
+- **Base-street deliveries and traffic:** Existing houses and new buildings have delivery anchors on the sidewalk. At least 35% of order selections prefer the base district (the remaining selections include all addresses). Base streets have one car per segment longer than 65 metres and pedestrians on both sidewalks; generated car density is reduced from 45% to 15% per spawn slot. Traffic follows actual authored road segments rather than rays from the world origin.
+- **SPAR and Gorka Park:** A stylized walk-in SPAR with an open entrance, grocery shelves, lighting, a coffee counter for the bartender and a dispatch counter for the curator. Both NPCs move into the store. A landscaped Gorka Park adds paths, raised gardens, steps, benches and trees; four additional house styles fill available roadside lots without overlapping captured building bounds.
+- **Reusable district prefabs:** `Assets/_Project/Resources/District` contains nine prefabs: four facade styles, SPAR, Gorka Park, a park bench, a linden tree and a raised blue-and-white enamel address plaque with a metal frame and mounting bolts. Plaques support RU/EN text on both base houses and generated street blocks.
 - **Interactive 3D Wall Map (`MapTable3D`):** Architectural wall-mounted 3D district plan at the base hub displaying radial streets, miniature buildings, live player pin, and a pulsing target beacon for the active delivery
 - **Dynamic Day-to-Night Atmosphere (`AtmosphericSky`):** Procedural skybox transitioning from warm morning light through sunset to deep night, paired with city fog and vehicle headlights/taillights
 - **Pooled Obstacles & Traffic (`ObstaclePoolManager`):**
@@ -69,12 +73,13 @@ The project separates visual presentation and physics from procedural world gene
 ├── Backend (Python / Flask)
 │   ├── app.py              # Flask server & REST endpoints (/generate, /dialog, /new_order)
 │   ├── generator.py        # 14 radial spawn vectors & real Kitay-Gorod street/house generator
-│   ├── obstacles.py        # Traffic lanes, pedestrian paths, hub connectors & static prop slots
+│   ├── obstacles.py        # Generated street traffic lanes, pedestrian paths & static prop slots
 │   ├── dialogs.py          # Original bilingual NPC dialogue & bar menu pack
 │   └── dialogs_school.py   # School-friendly bilingual NPC dialogue & cafe menu pack
 │
 └── Client (Unity 6.3 / C#)
     ├── RouteLoader.cs              # Fetches /generate JSON, spawns street blocks & initializes managers
+    ├── BaseDistrict.cs             # Captures authored roads/houses, places landmarks, registers base deliveries/traffic
     ├── GameManager.cs              # Shift clock, economy, upgrades, PlayerPrefs save/load & HUD/menus
     ├── PlayerController.cs         # Scooter movement, stamina, jumping, collisions & debug fly mode
     ├── CameraFollow.cs             # Third-person orbit camera (RMB drag) with sphere-cast collision
@@ -108,6 +113,20 @@ The project separates visual presentation and physics from procedural world gene
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
 *(Standalone Windows build with bundled backend executable coming soon)*
+
+### Editing the base district
+
+Open `Assets/_Project/Scenes/MainStreet.unity`. Keep authored road meshes beneath `Roads`, with `Road`/`Asphalt` materials, and house groups named `House` or `House (...)`. `BaseDistrict` captures their geometry before procedural routes spawn. Narrow surface strips remain visible on the map but do not receive car traffic. New landmarks are placed in free roadside lots near the NPC hub at startup; base map, traffic and deliveries also initialize when the local backend is unavailable. The Python server is still required for the generated outer district and live dialogue API.
+
+To rebuild the nine district prefabs and their materials, use **Kitay-Gorod → Rebuild district prefabs**. The builder also opens the main scene in memory and checks road capture, landmark placement, NPC positions inside SPAR, nonzero traffic paths, and repeated map rebuilding. It does not save the validation scene. Batch equivalent (Unity 6000.3.8f1):
+
+```powershell
+& 'C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Unity.exe' -batchmode -nographics -quit -projectPath "$PWD/The_kitay-gorod" -executeMethod DistrictPrefabBuilder.Build -logFile "$PWD/district-validation.log"
+```
+
+The new buildings, park and shop are stylized game assets. Base house numbers are gameplay addresses, not a cadastral reconstruction of Moscow.
+
+Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/python.exe -m unittest discover -s tests -v`. These cover reduced car density, pedestrian retention, removal of radial shortcuts and the Unity JSON payload from `/generate`.
 
 ---
 

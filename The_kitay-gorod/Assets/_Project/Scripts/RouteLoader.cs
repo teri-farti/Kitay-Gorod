@@ -69,15 +69,26 @@ public class RouteLoader : MonoBehaviour
     public ObstaclePoolManager obstaclePoolManager;
 
     private string serverUrl = "http://127.0.0.1:5000/generate";
+    private BaseDistrict baseDistrict;
 
     void Start()
     {
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
         if (mapTable3D == null)
             mapTable3D = FindFirstObjectByType<MapTable3D>();
 
         if (obstaclePoolManager == null)
             obstaclePoolManager = FindFirstObjectByType<ObstaclePoolManager>();
 
+        baseDistrict = gameObject.AddComponent<BaseDistrict>();
+        baseDistrict.Initialize(gameManager);
+        if (gameManager != null)
+        {
+            gameManager.SetRoutesCache(new SingleRouteData[0]);
+            gameManager.SetPendingOrder(new OrderData { city = "Москва, Китай-город", time = 120 });
+        }
+        if (mapTable3D != null) mapTable3D.Build3DMap(new SingleRouteData[0]);
+        if (obstaclePoolManager != null) obstaclePoolManager.SetObstacleSlots(baseDistrict.traffic.ToArray());
         StartCoroutine(LoadRoutes());
     }
 
@@ -85,6 +96,7 @@ public class RouteLoader : MonoBehaviour
     {
         using (UnityWebRequest request = UnityWebRequest.Get(serverUrl))
         {
+            request.timeout = 10;
             yield return request.SendWebRequest();
 
             if (request.result != UnityWebRequest.Result.Success)
@@ -119,7 +131,9 @@ public class RouteLoader : MonoBehaviour
 
             if (obstaclePoolManager != null && response.obstacles != null)
             {
-                obstaclePoolManager.SetObstacleSlots(response.obstacles);
+                var slots = new System.Collections.Generic.List<ObstacleSlotData>(baseDistrict.traffic);
+                slots.AddRange(response.obstacles);
+                obstaclePoolManager.SetObstacleSlots(slots.ToArray());
             }
         }
     }

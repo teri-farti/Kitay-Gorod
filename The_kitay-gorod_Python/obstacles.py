@@ -6,15 +6,12 @@ def generate_obstacle_slots(routes, seed=None):
     slots = []
 
     sub_positions = [-18.0, -6.0, 6.0, 18.0]
-    first_blocks = []
 
     for route in routes:
         blocks = route.get("blocks", [])
         road_blocks = [b for b in blocks if b.get("type") != "end"]
         if not road_blocks:
             continue
-
-        first_blocks.append(road_blocks[0])
 
         segments = []
         cur_seg = [road_blocks[0]]
@@ -51,7 +48,7 @@ def generate_obstacle_slots(routes, seed=None):
                 block_base_along = idx * 50.0
 
                 for sub in sub_positions:
-                    if rng.random() < 0.45:
+                    if rng.random() < 0.15:
                         lane_side = rng.choice([-1, 1])
                         lane_offset = lane_side * 1.85
                         cur_along = block_base_along + sub + rng.uniform(-3.5, 3.5)
@@ -148,90 +145,4 @@ def generate_obstacle_slots(routes, seed=None):
                                 "endZ": uz
                             })
 
-    if first_blocks:
-        base_y = float(first_blocks[0].get("y", 0.3))
-        safe_inner_r = 22.0
-
-        for fb in first_blocks:
-            fx_end = float(fb.get("x", 0.0))
-            fz_end = float(fb.get("z", 0.0))
-            dist = math.hypot(fx_end, fz_end)
-            if dist < 35.0:
-                continue
-
-            ux_dir = fx_end / dist
-            uz_dir = fz_end / dist
-            rx_dir = uz_dir
-            rz_dir = -ux_dir
-            rot_deg = math.degrees(math.atan2(ux_dir, uz_dir))
-
-            d_min = safe_inner_r + 6.0
-            d_max = max(d_min + 10.0, dist - 26.0)
-
-            if rng.random() < 0.38:
-                lane_side = rng.choice([-1, 1])
-                lane_off = lane_side * 1.85
-                d_cur = rng.uniform(d_min, d_max)
-                sx = ux_dir * d_min + rx_dir * lane_off
-                sz = uz_dir * d_min + rz_dir * lane_off
-                ex = ux_dir * d_max + rx_dir * lane_off
-                ez = uz_dir * d_max + rz_dir * lane_off
-                if lane_side < 0:
-                    sx, sz, ex, ez = ex, ez, sx, sz
-                    c_rot = (rot_deg + 180.0) % 360.0
-                else:
-                    c_rot = rot_deg
-                slots.append({
-                    "type": "car",
-                    "x": round(ux_dir * d_cur + rx_dir * lane_off, 2),
-                    "y": round(base_y, 3),
-                    "z": round(uz_dir * d_cur + rz_dir * lane_off, 2),
-                    "rotY": round(c_rot, 1),
-                    "speed": round(rng.uniform(8.5, 12.5), 2),
-                    "startX": round(sx, 2),
-                    "startZ": round(sz, 2),
-                    "endX": round(ex, 2),
-                    "endZ": round(ez, 2)
-                })
-
-            if rng.random() < 0.55:
-                side = rng.choice([-1, 1])
-                w_off = side * rng.uniform(4.2, 5.0)
-                d_cur = rng.uniform(d_min, d_max)
-                sx = ux_dir * d_min + rx_dir * w_off
-                sz = uz_dir * d_min + rz_dir * w_off
-                ex = ux_dir * d_max + rx_dir * w_off
-                ez = uz_dir * d_max + rz_dir * w_off
-                slots.append({
-                    "type": "person",
-                    "x": round(ux_dir * d_cur + rx_dir * w_off, 2),
-                    "y": round(base_y, 3),
-                    "z": round(uz_dir * d_cur + rz_dir * w_off, 2),
-                    "rotY": round(rot_deg, 1),
-                    "speed": round(rng.uniform(1.8, 3.1), 2),
-                    "startX": round(sx, 2),
-                    "startZ": round(sz, 2),
-                    "endX": round(ex, 2),
-                    "endZ": round(ez, 2)
-                })
-
-            if rng.random() < 0.42:
-                side = rng.choice([-1, 1])
-                d_cur = rng.uniform(d_min + 2.0, d_max - 2.0)
-                t_type = rng.choice(["trash", "bush"])
-                off = side * (4.65 if t_type == "trash" else 5.35)
-                tx = round(ux_dir * d_cur + rx_dir * off, 2)
-                tz = round(uz_dir * d_cur + rz_dir * off, 2)
-                slots.append({
-                    "type": t_type,
-                    "x": tx,
-                    "y": round(base_y, 3),
-                    "z": tz,
-                    "rotY": round(rng.uniform(0.0, 360.0), 1),
-                    "speed": 0.0,
-                    "startX": tx,
-                    "startZ": tz,
-                    "endX": tx,
-                    "endZ": tz
-                })
     return slots

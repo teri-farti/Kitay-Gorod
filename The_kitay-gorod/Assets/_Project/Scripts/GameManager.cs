@@ -86,6 +86,8 @@ public class GameManager : MonoBehaviour
     {
         public string address;
         public Transform blockTransform;
+        public Vector3 offset;
+        public bool baseAddress;
     }
 
     private readonly List<SpawnedAddressPoint> spawnedBlocks = new List<SpawnedAddressPoint>();
@@ -315,10 +317,10 @@ public class GameManager : MonoBehaviour
 
     public void SetRoutesCache(SingleRouteData[] routes) { cachedRoutes = routes; }
 
-    public void RegisterAddress(string fullAddress, Transform blockTransform)
+    public void RegisterAddress(string fullAddress, Transform blockTransform, Vector3? offset = null)
     {
         if (string.IsNullOrEmpty(fullAddress) || blockTransform == null) return;
-        spawnedBlocks.Add(new SpawnedAddressPoint { address = fullAddress, blockTransform = blockTransform });
+        spawnedBlocks.Add(new SpawnedAddressPoint { address = fullAddress, blockTransform = blockTransform, offset = offset ?? deliveryOffset, baseAddress = offset.HasValue });
     }
 
     public void SetPendingOrder(OrderData order)
@@ -331,13 +333,19 @@ public class GameManager : MonoBehaviour
     {
         if (spawnedBlocks.Count == 0) return;
 
-        SpawnedAddressPoint chosen = spawnedBlocks[Random.Range(0, spawnedBlocks.Count)];
-        if (spawnedBlocks.Count > 1)
+        var candidates = spawnedBlocks;
+        if (Random.value < .35f)
+        {
+            var baseAddresses = spawnedBlocks.FindAll(point => point.baseAddress);
+            if (baseAddresses.Count > 0) candidates = baseAddresses;
+        }
+        SpawnedAddressPoint chosen = candidates[Random.Range(0, candidates.Count)];
+        if (candidates.Count > 1)
         {
             int attempts = 0;
             while (chosen.address == lastDeliveredAddress && attempts < 10)
             {
-                chosen = spawnedBlocks[Random.Range(0, spawnedBlocks.Count)];
+                chosen = candidates[Random.Range(0, candidates.Count)];
                 attempts++;
             }
         }
@@ -386,7 +394,7 @@ public class GameManager : MonoBehaviour
         CharacterController cc = deliveryPointObject.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
 
-        Vector3 horizontalOffset = new Vector3(deliveryOffset.x, 0f, deliveryOffset.z);
+        Vector3 horizontalOffset = new Vector3(target.offset.x, 0f, target.offset.z);
         Vector3 worldPos = target.blockTransform.position + target.blockTransform.TransformDirection(horizontalOffset);
 
         float surfaceY = target.blockTransform.position.y;
