@@ -418,7 +418,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 784474397817312576}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0.00000036507836, y: -0.0636871, z: 0.0821907, w: 0.9945797}
   m_LocalPosition: {x: 0.2796757, y: 0.000000019439398, z: -0.000000029257848}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -921,7 +921,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2011741999386274594}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: -0, y: -0.6557763, z: -0.026231062, w: 0.7544995}
   m_LocalPosition: {x: 0.1368537, y: 0.0000000039463717, z: 0.000000013975309}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2236,7 +2236,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4312207739094192083}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 1.309405e-16, y: -0.6557762, z: -0.026231037, w: 0.75449955}
   m_LocalPosition: {x: -0.13644081, y: 0.0000000075203435, z: 0.00000007554151}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3165,7 +3165,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5357625223933870238}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: -0.00000053644175, y: -0.06368201, z: 0.08219125, w: 0.99458}
   m_LocalPosition: {x: -0.26680204, y: 0.00000002110714, z: -6.990818e-10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -4282,6 +4282,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3005909647784240697}
+  - component: {fileID: 390486497641510586}
   m_Layer: 0
   m_Name: Human
   m_TagString: Obstacle
@@ -4306,6 +4307,23 @@ Transform:
   - {fileID: 49333433133985744}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &390486497641510586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7054116271241414260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79dbf293770dea744930fe70f2319c6d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HumanoidProceduralAnim
+  mode: 1
+  leftGrip: {fileID: 0}
+  rightGrip: {fileID: 0}
+  leftFootrest: {fileID: 0}
+  rightFootrest: {fileID: 0}
 --- !u!1 &7077900948775187900
 GameObject:
   m_ObjectHideFlags: 0

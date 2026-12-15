@@ -80,7 +80,7 @@ def generate_obstacle_slots(routes, seed=None):
 
                     for side in (-1, 1):
                         if rng.random() < 0.48:
-                            walk_offset = side * rng.uniform(4.2, 4.9)
+                            walk_offset = side * rng.uniform(5.15, 5.85)
                             cur_along = block_base_along + sub + rng.uniform(-4.5, 4.5)
                             walk_dir = rng.choice([-1, 1])
 
@@ -109,8 +109,9 @@ def generate_obstacle_slots(routes, seed=None):
                                 "endZ": round(ez, 2)
                             })
 
-                        if rng.random() < 0.30:
-                            curb_offset = side * rng.uniform(4.45, 4.85)
+                        place_trash = rng.random() < 0.30
+                        if place_trash:
+                            curb_offset = side * rng.uniform(6.6, 7.15)
                             along = sub + rng.uniform(-4.0, 4.0)
                             tx = round(bx + rx * curb_offset + fx * along, 2)
                             tz = round(bz + rz * curb_offset + fz * along, 2)
@@ -127,8 +128,8 @@ def generate_obstacle_slots(routes, seed=None):
                                 "endZ": tz
                             })
 
-                        if rng.random() < 0.38:
-                            outer_offset = side * rng.uniform(5.05, 5.45)
+                        if rng.random() < 0.38 and not place_trash:
+                            outer_offset = side * rng.uniform(6.7, 7.15)
                             along = sub + rng.uniform(-4.5, 4.5)
                             ux = round(bx + rx * outer_offset + fx * along, 2)
                             uz = round(bz + rz * outer_offset + fz * along, 2)

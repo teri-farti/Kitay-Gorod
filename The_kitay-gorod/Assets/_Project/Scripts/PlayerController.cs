@@ -14,6 +14,7 @@ public class PlayerController : MonoBehaviour
     public bool autoSnapFeetToGround = true;
     public bool ridingScooter = true;
     public float manualVisualYOffset = 0f;
+    [SerializeField] Transform scooterVisual;
 
     [Header("Звук мотора скутера")]
     [Range(0f, 1f)] public float motorMasterVolume = 0.45f;
@@ -132,17 +133,28 @@ public class PlayerController : MonoBehaviour
     {
         if (!autoSnapFeetToGround) return;
 
-        if (Physics.Raycast(transform.position + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 10f))
+        float groundDistance = float.PositiveInfinity;
+        float groundY = 0f;
+        foreach (var hit in Physics.RaycastAll(transform.position + Vector3.up * 2f, Vector3.down, 10f,
+                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform.IsChildOf(transform) || hit.distance >= groundDistance) continue;
+            groundDistance = hit.distance;
+            groundY = hit.point.y;
+        }
+        if (!float.IsPositiveInfinity(groundDistance))
         {
             float capsuleBottomLocal = controller.center.y - controller.height * 0.5f;
             controller.enabled = false;
             Vector3 p = transform.position;
-            p.y = hit.point.y - capsuleBottomLocal + 0.02f;
+            p.y = groundY - capsuleBottomLocal + 0.02f;
             transform.position = p;
             controller.enabled = true;
         }
 
-        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        Renderer[] rends = ridingScooter && scooterVisual != null
+            ? scooterVisual.GetComponentsInChildren<Renderer>()
+            : GetComponentsInChildren<Renderer>();
         if (rends != null && rends.Length > 0)
         {
             bool hasBounds = false;

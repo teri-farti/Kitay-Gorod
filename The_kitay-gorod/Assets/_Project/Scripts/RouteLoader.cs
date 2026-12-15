@@ -67,9 +67,15 @@ public class RouteLoader : MonoBehaviour
     public GameManager gameManager;
     public MapTable3D mapTable3D;
     public ObstaclePoolManager obstaclePoolManager;
+    [SerializeField] DistrictBuildingFootprint spar;
+    [SerializeField] Collider authoredGround;
+    [SerializeField] Material asphaltFoundation;
+    public DistrictBuildingFootprint Spar => spar;
 
     private string serverUrl = "http://127.0.0.1:5000/generate";
     private BaseDistrict baseDistrict;
+    private Transform groundApron;
+    private readonly BoxCollider[] districtEdges = new BoxCollider[4];
 
     void Start()
     {
@@ -81,7 +87,8 @@ public class RouteLoader : MonoBehaviour
             obstaclePoolManager = FindFirstObjectByType<ObstaclePoolManager>();
 
         baseDistrict = gameObject.AddComponent<BaseDistrict>();
-        baseDistrict.Initialize(gameManager);
+        baseDistrict.Initialize(gameManager, spar);
+        ExtendGround(null);
         if (gameManager != null)
         {
             gameManager.SetRoutesCache(new SingleRouteData[0]);
@@ -114,7 +121,10 @@ public class RouteLoader : MonoBehaviour
                 yield break;
             }
 
+            ExtendGround(response.routes);
             BuildAllRoutes(response.routes);
+            StreetSurfaceDepth.Separate(generatedParent, GameObject.Find("Roads")?.transform);
+            Physics.SyncTransforms();
             DialogDatabase.ServerBaseUrl = serverUrl.Replace("/generate", "");
             if (response.dialogs != null) DialogDatabase.SetPack(response.dialogs);
 
@@ -138,6 +148,53 @@ public class RouteLoader : MonoBehaviour
         }
     }
 
+    void ExtendGround(SingleRouteData[] routes)
+    {
+        if (authoredGround == null || asphaltFoundation == null) return;
+        Bounds limits = authoredGround.bounds;
+        if (routes != null)
+        {
+            foreach (var route in routes)
+            {
+                if (route.blocks == null) continue;
+                foreach (var block in route.blocks)
+                    limits.Encapsulate(new Vector3(block.x, block.y, block.z));
+            }
+        }
+        limits.Expand(new Vector3(180f, 0f, 180f));
+        float surface = limits.min.y - .24f;
+
+        if (groundApron == null)
+        {
+            groundApron = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            groundApron.name = "Asphalt Foundation";
+            groundApron.SetParent(transform, true);
+            groundApron.GetComponent<MeshRenderer>().sharedMaterial = asphaltFoundation;
+            for (int i = 0; i < districtEdges.Length; i++)
+            {
+                var edge = new GameObject("District Boundary");
+                edge.transform.SetParent(transform, true);
+                districtEdges[i] = edge.AddComponent<BoxCollider>();
+            }
+        }
+
+        Camera camera = Camera.main;
+        float horizon = (camera != null ? camera.farClipPlane : 1000f) + 60f;
+        groundApron.position = new Vector3(limits.center.x, surface - 1f, limits.center.z);
+        groundApron.localScale = new Vector3(limits.size.x + horizon * 2f, 2f, limits.size.z + horizon * 2f);
+        float edgeY = surface + 23f;
+        SetEdge(0, new Vector3(limits.min.x, edgeY, limits.center.z), new Vector3(2f, 50f, limits.size.z + 2f));
+        SetEdge(1, new Vector3(limits.max.x, edgeY, limits.center.z), new Vector3(2f, 50f, limits.size.z + 2f));
+        SetEdge(2, new Vector3(limits.center.x, edgeY, limits.min.z), new Vector3(limits.size.x + 2f, 50f, 2f));
+        SetEdge(3, new Vector3(limits.center.x, edgeY, limits.max.z), new Vector3(limits.size.x + 2f, 50f, 2f));
+    }
+
+    void SetEdge(int index, Vector3 position, Vector3 size)
+    {
+        districtEdges[index].transform.position = position;
+        districtEdges[index].size = size;
+    }
+
     void BuildAllRoutes(SingleRouteData[] routes)
     {
         foreach (SingleRouteData route in routes)
@@ -146,6 +203,7 @@ public class RouteLoader : MonoBehaviour
 
             GameObject routeContainer = new GameObject($"Route_{route.route_id}");
             routeContainer.transform.SetParent(generatedParent);
+            BlockData lastAddress = null;
 
             foreach (BlockData block in route.blocks)
             {
@@ -161,16 +219,15 @@ public class RouteLoader : MonoBehaviour
                     : Quaternion.identity;
 
                 GameObject instance = Instantiate(prefab, position, rotation, routeContainer.transform);
+                StreetBlock streetBlock = instance.GetComponent<StreetBlock>();
+                if (block.type == "end") streetBlock?.Setup(lastAddress);
 
                 if (block.type != "end" && !string.IsNullOrEmpty(block.address))
                 {
                     instance.name = $"{block.street}, {block.house}";
 
-                    StreetBlock streetBlock = instance.GetComponent<StreetBlock>();
-                    if (streetBlock != null)
-                    {
-                        streetBlock.Setup(block);
-                    }
+                    lastAddress = block;
+                    streetBlock?.Setup(block);
 
                     if (gameManager != null)
                     {

@@ -177,6 +177,8 @@ public class ObstaclePoolManager : MonoBehaviour
 
         if (!surfaceResolved[slotIdx] || slot.speed > 0.01f)
         {
+            surfaceResolved[slotIdx] = false;
+            string expectedMaterial = slot.type == "car" ? "Road" : "Asphalt";
             Vector3 rayStart = new Vector3(slot.x, slot.y + 6f, slot.z);
             RaycastHit[] hits = Physics.RaycastAll(rayStart, Vector3.down, 14f);
             float bestY = float.MinValue;
@@ -185,6 +187,9 @@ public class ObstaclePoolManager : MonoBehaviour
                 Collider col = hits[h].collider;
                 if (col == null || col.isTrigger) continue;
                 if (col.CompareTag("Obstacle") || col.CompareTag("Player")) continue;
+                if (col.name == "Asphalt Foundation" || col.name == "WideAsphaltBase" || col.name == "EndPlazaAsphalt") continue;
+                if (!col.TryGetComponent(out Renderer surface) || surface.sharedMaterial == null ||
+                    surface.sharedMaterial.name != expectedMaterial || hits[h].normal.y < .65f) continue;
                 if (hits[h].point.y > bestY) bestY = hits[h].point.y;
             }
             if (bestY > -999f)
@@ -200,6 +205,7 @@ public class ObstaclePoolManager : MonoBehaviour
     {
         float rotFix = GetRotationOffset(slot.type, entry.variantIndex);
         float baseSurfaceY = ResolveGroundY(idx, slot);
+        bool onSurface = surfaceResolved[idx] || !snapToSurfaceRaycast;
         float typeExtra = carHeightExtra;
         if (slot.type == "person") typeExtra = personHeightExtra;
         else if (slot.type == "trash") typeExtra = trashHeightExtra;
@@ -209,6 +215,7 @@ public class ObstaclePoolManager : MonoBehaviour
             new Vector3(slot.x, baseSurfaceY + entry.autoGroundY + typeExtra, slot.z),
             Quaternion.Euler(0f, slot.rotY + rotFix, 0f)
         );
+        if (entry.obj.activeSelf != onSurface) entry.obj.SetActive(onSurface);
     }
 
     float GetRotationOffset(string type, int variantIndex)
@@ -261,7 +268,6 @@ public class ObstaclePoolManager : MonoBehaviour
                 if (entry != null && entry.obj != null)
                 {
                     ApplySlotTransform(i, slot, entry);
-                    entry.obj.SetActive(true);
                     activeObstacles[i] = entry;
                 }
             }
@@ -272,7 +278,7 @@ public class ObstaclePoolManager : MonoBehaviour
         foreach (var kvp in activeObstacles)
         {
             ObstacleSlotData slot = allSlots[kvp.Key];
-            if (slot.speed <= 0.01f) continue;
+            if (slot.speed <= 0.01f || !kvp.Value.obj.activeInHierarchy) continue;
             if (Mathf.Abs(playerPos.y - cachedSurfaceY[kvp.Key]) > hitHeight) continue;
 
             float totalR = hitRadius + (slot.type == "car" ? 1.55f : 0.65f);
@@ -302,7 +308,7 @@ public class ObstaclePoolManager : MonoBehaviour
 
         GameObject created = Instantiate(prefab, Vector3.zero, Quaternion.identity, transform);
         float bottomOffset = CalculateGroundLift(created);
-        ApplyObstacleTagRecursively(created);
+        if (type == "car" || type == "person") ApplyObstacleTagRecursively(created);
 
         HumanoidProceduralAnim hAnim = null;
         if (type == "car")

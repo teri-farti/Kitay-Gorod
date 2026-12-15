@@ -37,7 +37,7 @@ This project is developed as a **pet project / portfolio project** by **tf_game*
   - *Delivery Clients (`DeliveryPoint`):* Timed handovers at generated building entrances; late deliveries reduce payout to 40%
   - *Dual Dialogue Modes (`dialogs.py` & `dialogs_school.py`):* Backend supports switching between the gritty original dialogue pack (`?mode=orig`) and a clean school-friendly edition (`?mode=school`)
   - *End-of-Day Upgrades & Save System (`GameManager`):* Persistent progression via `PlayerPrefs` saving days, cash, completed deliveries, drink buffs, pay rate upgrades (`+75 RUB/order`), crash armor (`-15%` time penalty per level, up to Lv. 5), and audio/language settings (`Continue` / `New Game`)
-- **Collision Risk:** Hitting cars, pedestrians, trash bins, or bushes costs valuable in-game shift minutes (mitigated by armor upgrades)
+- **Collision Risk:** Hitting cars or pedestrians costs shift time. Trash bins and planters block movement without a time penalty.
 
 ### World, UI & Audio
 - **Authored district (`BaseDistrict`):** The existing scene roads, sidewalks and building footprints appear on the wall map alongside generated streets. The map uses the scene layout rather than invented radial shortcuts, and marks SPAR, Gorka Park, the player and deliveries.
@@ -204,6 +204,13 @@ If you want to support the development, here are my crypto addresses:
 `bc1qvu9vu6s9snfs5n7cytf2hqhkasg9qamwcyumpq`
 
 ---
+
+## Model credits
+
+- The [Nashchokin House on Pokrovka](https://immersivemap.dev/ru/models/19810/10242/ulica-pokrovka-37-s1g/) and the [estate on Zabelina Street](https://immersivemap.dev/ru/models/19809/10243/ulica-zabelina-3-s2/) use adapted CC0 models from ImmersiveMap. Building outlines © OpenStreetMap contributors, ODbL.
+- The other district facades use original game meshes with recessed windows, modeled cornices and railings, and separate brick, stone, and plaster surfaces.
+- The SPAR prefab uses original stocked shelves and Mint's CC0 [Retail Cash Register](https://mint.gg/free-3d-models/retail-cash-register). The project-built storefront has a walkable interior and uses the [SPAR International logo](https://spar-international.com/pressroom/presskit/).
+- The curator uses [Man in Blazer and Chinos](https://vinish.dev/free-3d-models/business-people), the player uses [Man with Backpack](https://vinish.dev/free-3d-models/casual-people), and the bartender uses [Waiter](https://vinish.dev/free-3d-models/workers-and-jobs). All three models are by vinish.dev, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and adapted for Unity with new poses and selected handheld accessories removed.
 
 ## Developer
 

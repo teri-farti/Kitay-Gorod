@@ -5,9 +5,11 @@ public class HumanoidProceduralAnim : MonoBehaviour
 {
     public enum AnimMode { IdleNPC, Walker, PlayerRunner, ScooterRider }
     public AnimMode mode = AnimMode.IdleNPC;
+    public Transform leftGrip, rightGrip, leftFootrest, rightFootrest;
+    public bool alignHandsWithGrips;
 
-    private Transform leftThigh, rightThigh, leftCalf, rightCalf;
-    private Transform leftArm, rightArm, spine, head, visualRoot;
+    private Transform leftThigh, rightThigh, leftCalf, rightCalf, leftFoot, rightFoot;
+    private Transform leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand, spine, head, visualRoot;
     private readonly Dictionary<Transform, Quaternion> baseRot = new Dictionary<Transform, Quaternion>();
     private Vector3 baseVisualLocalPos;
 
@@ -23,6 +25,14 @@ public class HumanoidProceduralAnim : MonoBehaviour
         visualRoot = transform.childCount > 0 ? transform.GetChild(0) : transform;
         baseVisualLocalPos = visualRoot.localPosition;
         AutoBindBones();
+        ApplyScooterPose();
+    }
+
+    public void SetPreviewPose()
+    {
+        baseRot.Clear();
+        AutoBindBones();
+        ApplyScooterPose();
     }
 
     public void SetMoveSpeed(float spd) { moveSpeed = Mathf.Abs(spd); }
@@ -40,6 +50,12 @@ public class HumanoidProceduralAnim : MonoBehaviour
             rightCalf = anim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
             leftArm = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             rightArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            leftForearm = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            rightForearm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            leftHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            leftFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+            rightFoot = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             spine = anim.GetBoneTransform(HumanBodyBones.Spine);
             head = anim.GetBoneTransform(HumanBodyBones.Head);
             anim.enabled = false;
@@ -47,6 +63,12 @@ public class HumanoidProceduralAnim : MonoBehaviour
         else
         {
             Transform[] all = GetComponentsInChildren<Transform>();
+            leftArm = FindBone(all, "upperarm_l"); rightArm = FindBone(all, "upperarm_r");
+            leftForearm = FindBone(all, "lowerarm_l"); rightForearm = FindBone(all, "lowerarm_r");
+            leftHand = FindBone(all, "hand_l"); rightHand = FindBone(all, "hand_r");
+            leftThigh = FindBone(all, "upperleg_l"); rightThigh = FindBone(all, "upperleg_r");
+            leftCalf = FindBone(all, "lowerleg_l"); rightCalf = FindBone(all, "lowerleg_r");
+            leftFoot = FindBone(all, "foot_l"); rightFoot = FindBone(all, "foot_r");
             for (int i = 0; i < all.Length; i++)
             {
                 string n = all[i].name.ToLowerInvariant();
@@ -63,8 +85,64 @@ public class HumanoidProceduralAnim : MonoBehaviour
             }
         }
 
+        RelaxArm(leftArm, leftForearm, leftHand, -1f);
+        RelaxArm(rightArm, rightForearm, rightHand, 1f);
         Remember(leftThigh); Remember(rightThigh); Remember(leftCalf); Remember(rightCalf);
         Remember(leftArm); Remember(rightArm); Remember(spine); Remember(head);
+        Remember(leftForearm); Remember(rightForearm);
+    }
+
+    static Transform FindBone(Transform[] bones, string name)
+    {
+        foreach (Transform bone in bones)
+            if (bone.name.Equals(name, System.StringComparison.OrdinalIgnoreCase) ||
+                bone.name.EndsWith("_" + name, System.StringComparison.OrdinalIgnoreCase)) return bone;
+        return null;
+    }
+
+    void RelaxArm(Transform upper, Transform lower, Transform hand, float side)
+    {
+        if (upper == null || lower == null || hand == null) return;
+        Vector3 inwardClearance = transform.right * (side * .14f);
+        AimBone(upper, lower, -transform.up + inwardClearance - transform.forward * .04f);
+        AimBone(lower, hand, -transform.up + inwardClearance * .12f + transform.forward * .13f);
+    }
+
+    static void AimBone(Transform bone, Transform tip, Vector3 direction)
+    {
+        bone.rotation = Quaternion.FromToRotation(tip.position - bone.position, direction) * bone.rotation;
+    }
+
+    void ApplyScooterPose()
+    {
+        if (mode != AnimMode.ScooterRider) return;
+        Reach(leftArm, leftForearm, leftHand, leftGrip, -transform.up - transform.right * .35f);
+        Reach(rightArm, rightForearm, rightHand, rightGrip, -transform.up + transform.right * .35f);
+        if (alignHandsWithGrips)
+        {
+            if (leftHand != null && leftGrip != null) leftHand.rotation = leftGrip.rotation;
+            if (rightHand != null && rightGrip != null) rightHand.rotation = rightGrip.rotation;
+        }
+        Reach(leftThigh, leftCalf, leftFoot, leftFootrest, transform.forward);
+        Reach(rightThigh, rightCalf, rightFoot, rightFootrest, transform.forward);
+    }
+
+    void Reach(Transform upper, Transform lower, Transform tip, Transform target, Vector3 bend)
+    {
+        if (upper == null || lower == null || tip == null || target == null) return;
+        upper.localRotation = baseRot[upper];
+        lower.localRotation = baseRot[lower];
+        float a = Vector3.Distance(upper.position, lower.position);
+        float b = Vector3.Distance(lower.position, tip.position);
+        Vector3 offset = target.position - upper.position;
+        if (offset.sqrMagnitude < .000001f || a + b < .002f) return;
+        Vector3 direction = offset.normalized;
+        float distance = Mathf.Clamp(offset.magnitude, Mathf.Abs(a - b) + .001f, a + b - .001f);
+        float along = (a * a + distance * distance - b * b) / (2f * distance);
+        float height = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
+        Vector3 elbow = direction * along + Vector3.ProjectOnPlane(bend, direction).normalized * height;
+        AimBone(upper, lower, elbow);
+        AimBone(lower, tip, upper.position + direction * distance - lower.position);
     }
 
     bool IsSide(string n, bool left)
@@ -87,8 +165,8 @@ public class HumanoidProceduralAnim : MonoBehaviour
         {
             phase += dt * (moveSpeed > 0.3f ? 14f : 2f);
             float roadVib = moveSpeed > 0.3f ? Mathf.Sin(phase) * 1.2f : Mathf.Sin(phase) * 1.5f;
-            float leanForward = Mathf.Clamp(moveSpeed * 0.45f, 3f, 11f);
-            float leanSide = -smoothTurn * Mathf.Clamp(moveSpeed * 0.65f, 2f, 12f);
+            float leanForward = Mathf.Min(moveSpeed * .22f, 4f);
+            float leanSide = -smoothTurn * Mathf.Min(moveSpeed * .40f, 8f);
 
             PoseBone(spine, leanForward + roadVib * 0.4f, smoothTurn * 6f, leanSide);
             PoseBone(head, -leanForward * 0.4f, smoothTurn * 14f, -leanSide * 0.3f);
@@ -96,6 +174,7 @@ public class HumanoidProceduralAnim : MonoBehaviour
             PoseBone(rightThigh, 6f, 0f, 0f);
             PoseBone(leftCalf, 12f, 0f, 0f);
             PoseBone(rightCalf, 8f, 0f, 0f);
+            ApplyScooterPose();
             return;
         }
 

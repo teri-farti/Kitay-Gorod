@@ -28,6 +28,7 @@ public class MapTable3D : MonoBehaviour
     private float cachedScale;
     private bool mapReady = false;
     private readonly List<Material> ownedMaterials = new List<Material>();
+    private readonly List<Mesh> ownedMeshes = new List<Mesh>();
 
     private class StreetSegment
     {
@@ -91,12 +92,14 @@ public class MapTable3D : MonoBehaviour
         if (mapHolder != null) Release(mapHolder);
         foreach (Material material in ownedMaterials) Release(material);
         ownedMaterials.Clear();
+        foreach (Mesh mesh in ownedMeshes) Release(mesh);
+        ownedMeshes.Clear();
         mapHolder = new GameObject("WallMap_Container");
         mapHolder.transform.SetParent(origin, false);
 
         if (!facingLocked)
         {
-            cachedLocalNormal = DetectBestLocalWallNormal(origin);
+            cachedLocalNormal = mapOrigin != null ? Vector3.back : DetectBestLocalWallNormal(origin);
             facingLocked = true;
         }
 
@@ -107,6 +110,7 @@ public class MapTable3D : MonoBehaviour
         float minZ = cachedStartHubWorld.z, maxZ = cachedStartHubWorld.z;
         bool hasBlocks = false;
         BaseDistrict district = FindFirstObjectByType<BaseDistrict>();
+        int footprintLayer = 0;
         if (district != null)
         foreach (var footprint in district.footprints)
         {
@@ -159,7 +163,7 @@ public class MapTable3D : MonoBehaviour
             model.name = footprint.road ? "AuthoredRoad" : footprint.park ? "GorkaPark" : "AuthoredBuilding";
             model.transform.SetParent(mapHolder.transform, false);
             model.transform.localPosition = new Vector3((footprint.center.x - cachedCenterX) * cachedScale,
-                (footprint.center.z - cachedCenterZ) * cachedScale, footprint.road ? -.014f : -.035f);
+                (footprint.center.z - cachedCenterZ) * cachedScale, (footprint.road ? -.014f : -.035f) - footprintLayer++ * .000034f);
             model.transform.localRotation = Quaternion.Euler(0, 0, -footprint.rotation.eulerAngles.y);
             model.transform.localScale = new Vector3(footprint.size.x * cachedScale, footprint.size.z * cachedScale, footprint.road ? .008f : .035f);
             model.GetComponent<Renderer>().sharedMaterial = footprint.road ? cobbleMat : footprint.park ? CreateMat(new Color(.2f, .46f, .25f)) : buildingWallMat;
@@ -174,32 +178,29 @@ public class MapTable3D : MonoBehaviour
             targetHighlighted = true;
         }
 
+        int routeLayer = 0;
         foreach (var route in routes)
         {
             if (route.blocks == null || route.blocks.Length == 0) continue;
 
             StreetSegment currentSeg = null;
-            Vector3? prevPos = null;
+            var roadPoints = new List<Vector3>(route.blocks.Length);
+            float layer = routeLayer++ * .00026f;
 
             for (int bIdx = 0; bIdx < route.blocks.Length; bIdx++)
             {
                 BlockData block = route.blocks[bIdx];
                 Vector3 localPos = new Vector3((block.x - cachedCenterX) * cachedScale, (block.z - cachedCenterZ) * cachedScale, -0.014f);
 
-                if (prevPos.HasValue)
-                {
-                    CreateRoadRibbon(prevPos.Value, localPos, stripWidth * 1.28f, -0.010f, borderRoadMat);
-                    CreateRoadRibbon(prevPos.Value, localPos, stripWidth, -0.016f, cobbleMat);
-                }
+                if (roadPoints.Count == 0 || (localPos - roadPoints[roadPoints.Count - 1]).sqrMagnitude > .00000001f)
+                    roadPoints.Add(localPos);
 
                 if (block.type != "end")
                 {
                     float rotY = block.rotation != null ? block.rotation.y : 0f;
                     float mapAngle = 90f - rotY;
-                    CreateStreetSideBuildings(localPos, mapAngle, stripWidth, buildingWallMat, buildingRoofMat, bIdx);
+                    CreateStreetSideBuildings(localPos, mapAngle, stripWidth, buildingWallMat, buildingRoofMat, bIdx, layer);
                 }
-
-                prevPos = localPos;
 
                 bool isTarget = false;
                 if (!targetHighlighted && targetWorldPos.HasValue && block.type != "end")
@@ -238,6 +239,8 @@ public class MapTable3D : MonoBehaviour
                     currentSeg.points.Add(localPos);
                 }
             }
+            CreateRoadRibbon(roadPoints, stripWidth * 1.28f, -.010f - layer, borderRoadMat);
+            CreateRoadRibbon(roadPoints, stripWidth, -.017f - layer, cobbleMat);
         }
 
         GameObject pSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -250,13 +253,13 @@ public class MapTable3D : MonoBehaviour
 
         PlaceLabelsCleanly(segments);
     }
-    void CreateStreetSideBuildings(Vector3 blockLocalPos, float angleZ, float stripWidth, Material wallMat, Material roofMat, int seed)
+    void CreateStreetSideBuildings(Vector3 blockLocalPos, float angleZ, float stripWidth, Material wallMat, Material roofMat, int seed, float layer)
     {
         float rad = angleZ * Mathf.Deg2Rad;
         Vector3 dir = new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f);
         Vector3 perp = new Vector3(-dir.y, dir.x, 0f);
 
-        float bLen = Mathf.Max(stripWidth * 1.15f, 32f * cachedScale);
+        float bLen = 32f * cachedScale;
         float bWid = stripWidth * 0.62f;
         float sideDist = stripWidth * 0.98f;
 
@@ -268,7 +271,7 @@ public class MapTable3D : MonoBehaviour
             GameObject house = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Release(house.GetComponent<Collider>());
             house.transform.SetParent(mapHolder.transform, false);
-            house.transform.localPosition = new Vector3(bPos.x, bPos.y, -hDepth * 0.5f - 0.008f);
+            house.transform.localPosition = new Vector3(bPos.x, bPos.y, -hDepth * 0.5f - 0.008f - layer);
             house.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
             house.transform.localScale = new Vector3(bLen, bWid, hDepth);
             house.GetComponent<Renderer>().sharedMaterial = ((seed + s) % 2 == 0) ? roofMat : wallMat;
@@ -318,7 +321,7 @@ public class MapTable3D : MonoBehaviour
             GameObject vLine = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Release(vLine.GetComponent<Collider>());
             vLine.transform.SetParent(mapHolder.transform, false);
-            vLine.transform.localPosition = new Vector3(pos, -0.03f, 0.004f);
+            vLine.transform.localPosition = new Vector3(pos, -0.03f, 0.003f);
             vLine.transform.localScale = new Vector3(0.006f, full * 0.96f, 0.004f);
             vLine.GetComponent<Renderer>().sharedMaterial = gridMat;
         }
@@ -341,24 +344,44 @@ public class MapTable3D : MonoBehaviour
         lamp.type = LightType.Point;
         lamp.color = new Color(1f, 0.84f, 0.58f);
         lamp.range = full * 1.4f;
-        lamp.intensity = 1.6f;
+          lamp.intensity = mapOrigin != null ? 0.65f : 1.6f;
     }
-    void CreateRoadRibbon(Vector3 a, Vector3 b, float width, float zDepth, Material mat)
+    void CreateRoadRibbon(List<Vector3> points, float width, float zDepth, Material mat)
     {
-        Vector3 mid = (a + b) * 0.5f;
-        mid.z = zDepth;
-        Vector3 diff = b - a;
-        float len = Mathf.Sqrt(diff.x * diff.x + diff.y * diff.y);
-        if (len < 0.0001f) return;
+        if (points.Count < 2) return;
+        var vertices = new Vector3[points.Count * 2];
+        var triangles = new int[(points.Count - 1) * 6];
+        for (int i = 0; i < points.Count; i++)
+        {
+            Vector3 previous = i > 0 ? (points[i] - points[i - 1]).normalized : (points[1] - points[0]).normalized;
+            Vector3 next = i < points.Count - 1 ? (points[i + 1] - points[i]).normalized : previous;
+            Vector3 side = Vector3.Cross(Vector3.forward, next);
+            Vector3 join = (side + Vector3.Cross(Vector3.forward, previous)).normalized;
+            if (join.sqrMagnitude < .01f) join = side;
+            Vector3 offset = join * (width * .5f / Mathf.Max(.65f, Vector3.Dot(side, join)));
+            Vector3 center = points[i];
+            center.z = zDepth;
+            int vertex = i * 2;
+            vertices[vertex] = center + offset;
+            vertices[vertex + 1] = center - offset;
+            if (i == points.Count - 1) continue;
+            int triangle = i * 6;
+            triangles[triangle] = vertex;
+            triangles[triangle + 1] = vertex + 2;
+            triangles[triangle + 2] = vertex + 1;
+            triangles[triangle + 3] = vertex + 1;
+            triangles[triangle + 4] = vertex + 2;
+            triangles[triangle + 5] = vertex + 3;
+        }
 
-        float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
-        GameObject seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Release(seg.GetComponent<Collider>());
-        seg.transform.SetParent(mapHolder.transform, false);
-        seg.transform.localPosition = mid;
-        seg.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
-        seg.transform.localScale = new Vector3(len + width * 0.65f, width, 0.016f);
-        seg.GetComponent<Renderer>().sharedMaterial = mat;
+        var mesh = new Mesh { name = "Map Road Ribbon", vertices = vertices, triangles = triangles };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        ownedMeshes.Add(mesh);
+        var ribbon = new GameObject("MapRoadRibbon");
+        ribbon.transform.SetParent(mapHolder.transform, false);
+        ribbon.AddComponent<MeshFilter>().sharedMesh = mesh;
+        ribbon.AddComponent<MeshRenderer>().sharedMaterial = mat;
     }
 
     void CreateTargetBeacon(Vector3 localPos, float stripWidth, Material targetMat)
@@ -465,6 +488,7 @@ public class MapTable3D : MonoBehaviour
     {
         if (mapHolder != null) Release(mapHolder);
         foreach (Material material in ownedMaterials) Release(material);
+        foreach (Mesh mesh in ownedMeshes) Release(mesh);
     }
 
     void CreateStreetLabel(string streetName, Vector3 localPos, float angleZ)

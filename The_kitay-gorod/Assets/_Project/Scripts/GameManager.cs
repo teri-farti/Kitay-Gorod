@@ -373,42 +373,35 @@ public class GameManager : MonoBehaviour
         if (pendingTargetBlock == null) PickRandomLocalOrder();
         if (pendingTargetBlock == null) return;
 
+        if (!TeleportRecipientToBlock(pendingTargetBlock))
+        {
+            PickRandomLocalOrder();
+            return;
+        }
         hasActiveOrder = true;
         activeAddress = pendingTargetBlock.address;
         deadlineHour = currentHour + 1.25f;
 
         if (playerOrderBox != null) playerOrderBox.SetActive(true);
 
-        TeleportRecipientToBlock(pendingTargetBlock);
-
         if (wallMap != null && cachedRoutes != null)
             wallMap.Build3DMap(cachedRoutes, pendingTargetBlock.blockTransform.position);
     }
 
-    private void TeleportRecipientToBlock(SpawnedAddressPoint target)
+    private bool TeleportRecipientToBlock(SpawnedAddressPoint target)
     {
-        if (deliveryPointObject == null || target == null || target.blockTransform == null) return;
+        if (deliveryPointObject == null || target == null || target.blockTransform == null) return false;
+
+        Vector3 offset = new Vector3(target.offset.x, 0f, target.offset.z);
+        Vector3 origin = target.blockTransform.position + target.blockTransform.TransformDirection(offset);
+        if (!TryFindClientPavement(origin, target.blockTransform, out Vector3 worldPos)) return false;
 
         deliveryPointObject.SetActive(false);
 
         CharacterController cc = deliveryPointObject.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
 
-        Vector3 horizontalOffset = new Vector3(target.offset.x, 0f, target.offset.z);
-        Vector3 worldPos = target.blockTransform.position + target.blockTransform.TransformDirection(horizontalOffset);
-
-        float surfaceY = target.blockTransform.position.y;
-        RaycastHit[] hits = Physics.RaycastAll(new Vector3(worldPos.x, surfaceY + 8f, worldPos.z), Vector3.down, 18f);
-        float bestY = float.MinValue;
-        for (int i = 0; i < hits.Length; i++)
-        {
-            Collider c = hits[i].collider;
-            if (c == null || c.isTrigger) continue;
-            if (c.gameObject == deliveryPointObject || c.transform.IsChildOf(deliveryPointObject.transform)) continue;
-            if (c.CompareTag("Obstacle") || c.CompareTag("Player")) continue;
-            if (hits[i].point.y > bestY) bestY = hits[i].point.y;
-        }
-        if (bestY > -999f) surfaceY = bestY;
+        float surfaceY = worldPos.y;
 
         deliveryPointObject.transform.position = new Vector3(worldPos.x, surfaceY, worldPos.z);
         deliveryPointObject.transform.rotation = target.blockTransform.rotation * Quaternion.Euler(0f, -90f, 0f);
@@ -431,6 +424,38 @@ public class GameManager : MonoBehaviour
         }
 
         if (cc != null) cc.enabled = true;
+        return true;
+    }
+
+    bool TryFindClientPavement(Vector3 origin, Transform address, out Vector3 position)
+    {
+        for (int ring = 0; ring <= 24; ring++)
+        {
+            int samples = ring == 0 ? 1 : 16;
+            for (int i = 0; i < samples; i++)
+            {
+                float angle = i * Mathf.PI * 2f / samples;
+                Vector3 sample = origin + (address.right * Mathf.Cos(angle) + address.forward * Mathf.Sin(angle)) * ring;
+                var hits = Physics.RaycastAll(sample + Vector3.up * 2.5f, Vector3.down, 5f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                foreach (var hit in hits)
+                {
+                    if (hit.transform.IsChildOf(deliveryPointObject.transform) || hit.collider.CompareTag("Player") ||
+                        hit.collider.CompareTag("Obstacle")) continue;
+                    if (hit.normal.y > .85f && hit.collider.TryGetComponent(out Renderer renderer) &&
+                        renderer.sharedMaterial != null && renderer.sharedMaterial.name == "Asphalt" &&
+                        hit.collider.name != "Asphalt Foundation")
+                    {
+                        position = hit.point;
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
+        position = default;
+        return false;
     }
 
     public void AcceptOrder() { AssignOrderFromCurator(); }

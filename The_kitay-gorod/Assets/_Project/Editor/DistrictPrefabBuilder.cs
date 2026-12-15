@@ -8,33 +8,30 @@ using TMPro;
 public static class DistrictPrefabBuilder
 {
     const string Folder = "Assets/_Project/Resources/District";
-    static Material cream, brick, stone, green, red, glass, metal, wood, white;
+    const string Models = "Assets/_Project/Models/DistrictArchitecture";
+    static Material stone, green, red, metal, wood, white;
 
     [MenuItem("Kitay-Gorod/Rebuild district prefabs")]
     public static void Build()
     {
         Directory.CreateDirectory(Folder);
-        cream = Mat("Ochre", new Color(.83f, .65f, .42f));
-        brick = Mat("Brick", new Color(.52f, .24f, .18f));
         stone = Mat("Stone", new Color(.67f, .65f, .59f));
         green = Mat("ParkGreen", new Color(.17f, .38f, .15f));
         red = Mat("SparRed", new Color(.8f, .025f, .035f));
-        glass = Mat("WindowBlue", new Color(.19f, .36f, .44f));
         metal = Mat("PlaqueBlue", new Color(.035f, .1f, .23f));
         wood = Mat("Wood", new Color(.33f, .18f, .09f));
         white = Mat("EnamelWhite", new Color(.95f, .94f, .87f));
         Save(Plaque(), "AddressPlaque");
-        Save(House("OchreHouse", cream, 3), "OchreHouse");
-        Save(House("BrickHouse", brick, 4), "BrickHouse");
-        Save(House("CornerHouse", stone, 3), "CornerHouse");
-        Save(House("CourtyardHouse", cream, 2), "CourtyardHouse");
+        Save(House("OchreHouse", "PokrovkaHouse", 10.5f), "OchreHouse");
+        Save(House("BrickHouse", "Brick", 12f), "BrickHouse");
+        Save(House("CornerHouse", "Corner", 11f), "CornerHouse");
+        Save(House("CourtyardHouse", "ZabelinaEstate", 9f), "CourtyardHouse");
         Save(Store(), "Spar");
         Save(Park(), "GorkaPark");
         Save(Bench(), "ParkBench");
         Save(Tree(), "LindenTree");
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Validate();
     }
 
     static Material Mat(string name, Color color)
@@ -80,75 +77,171 @@ public static class DistrictPrefabBuilder
     static GameObject Plaque()
     {
         var root = new GameObject("AddressPlaque");
-        Box(root.transform, "CastMetalFrame", Vector3.zero, new Vector3(2.5f, .78f, .09f), metal, false);
-        Box(root.transform, "WhiteEnamel", new Vector3(0, 0, -.055f), new Vector3(2.38f, .66f, .035f), white, false);
-        var sign = Text(root.transform, "StreetAndHouse", "Большой Спасоглинищевский пер.\nд. 1", new Vector3(0, 0, -.08f), new Vector2(2.2f, .6f), 1.65f, metal.color);
+        Box(root.transform, "CastMetalFrame", Vector3.zero, new Vector3(1.70f, .64f, .076f), metal, false);
+        Box(root.transform, "WhiteEnamel", new Vector3(0, 0, -.045f), new Vector3(1.61f, .55f, .026f), white, false);
+        Box(root.transform, "EnamelRule", new Vector3(0, -.047f, -.063f), new Vector3(1.41f, .008f, .006f), metal, false);
+        var sign = Text(root.transform, "StreetAndHouse", "КИТАЙ-ГОРОД\nАДРЕС", new Vector3(0, 0, -.073f), new Vector2(1.48f, .50f), 1.42f, metal.color);
         sign.enableAutoSizing = true;
-        sign.fontSizeMin = .8f; sign.fontSizeMax = 1.65f;
+        sign.fontSizeMin = .7f; sign.fontSizeMax = 1.42f;
         root.AddComponent<StreetBlock>().signText = sign;
         for (int x = -1; x <= 1; x += 2)
         for (int y = -1; y <= 1; y += 2)
-            Box(root.transform, "MountingBolt", new Vector3(x * 1.17f, y * .3f, -.08f), Vector3.one * .045f, metal, false, PrimitiveType.Sphere);
+            Box(root.transform, "MountingBolt", new Vector3(x * .765f, y * .238f, -.067f), Vector3.one * .026f, metal, false, PrimitiveType.Sphere);
         return root;
     }
 
-    static GameObject House(string name, Material facade, int floors)
+    public static GameObject AddModel(Transform parent, string name, Vector3 position, Vector3 size)
+    {
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models}/{name}.obj");
+        if (model == null) throw new InvalidOperationException($"Missing district model {name}");
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
+        instance.transform.localPosition = position;
+        instance.transform.localScale = size;
+        var material = TexturedMaterial(name);
+        foreach (var renderer in instance.GetComponentsInChildren<MeshRenderer>()) renderer.sharedMaterial = material;
+        return instance;
+    }
+
+    static Material TexturedMaterial(string name)
+    {
+        string path = $"{Models}/{name}.mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null) return material;
+        material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material.SetFloat("_Smoothness", .22f);
+        if (name != "SparLogo") material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+        material.enableInstancing = true;
+        string albedo = name switch
+        {
+            "SparLogo" => $"{Models}/SparLogo.png",
+            "SparGondola" or "StreetShrub" => $"{Models}/StreetPropsAtlas.png",
+            _ => $"{Models}/{name}_BaseColor.jpg"
+        };
+        material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedo));
+        string normals = $"{Models}/{name}_Normal.jpg";
+        if (AssetImporter.GetAtPath(normals) is TextureImporter importer)
+        {
+            if (importer.textureType != TextureImporterType.NormalMap)
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.maxTextureSize = 1024;
+                importer.SaveAndReimport();
+            }
+            material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normals));
+            material.EnableKeyword("_NORMALMAP");
+        }
+        if (name == "SparLogo")
+        {
+            material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedo));
+            material.SetColor("_EmissionColor", new Color(.5f, .5f, .5f));
+            material.EnableKeyword("_EMISSION");
+        }
+        AssetDatabase.CreateAsset(material, path);
+        return material;
+    }
+
+    static GameObject House(string name, string model, float height)
     {
         var root = new GameObject(name);
-        float height = floors * 3;
-        Box(root.transform, "Facade", new Vector3(0, height / 2, 0), new Vector3(16, height, 12), facade);
-        Box(root.transform, "Plinth", new Vector3(0, .4f, -.12f), new Vector3(16.2f, .8f, 12.2f), stone);
-        Box(root.transform, "RoofCornice", new Vector3(0, height, 0), new Vector3(16.6f, .45f, 12.6f), white);
-        Box(root.transform, "MetalRoof", new Vector3(0, height + .5f, 0), new Vector3(16.2f, .65f, 12.2f), metal);
-        for (int floor = 0; floor < floors; floor++)
-        for (int x = -6; x <= 6; x += 3)
+        Vector3 size = new Vector3(16f, height, 12f);
+        AddModel(root.transform, model, Vector3.zero, size);
+        var bounds = new Bounds(Vector3.up * (height / 2f), size);
+        root.AddComponent<DistrictBuildingFootprint>().LocalBounds = bounds;
+        Solid(root.transform, "BuildingCollision", bounds.center, bounds.size);
+        var plaque = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + "/AddressPlaque.prefab");
+        if (plaque != null)
         {
-            Box(root.transform, "WindowSurround", new Vector3(x, 1.8f + floor * 3, -6.06f), new Vector3(1.7f, 2.1f, .16f), white, false);
-            Box(root.transform, "Window", new Vector3(x, 1.8f + floor * 3, -6.16f), new Vector3(1.3f, 1.7f, .08f), glass, false);
+            var sign = (GameObject)PrefabUtility.InstantiatePrefab(plaque, root.transform);
+            sign.transform.localPosition = new Vector3(1.55f, 2.08f, -6.06f);
         }
-        Box(root.transform, "EntranceDoor", new Vector3(0, 1.25f, -6.25f), new Vector3(1.6f, 2.5f, .16f), wood);
-        Box(root.transform, "EntranceCanopy", new Vector3(0, 2.9f, -6.6f), new Vector3(2.5f, .15f, 1.5f), metal);
-        if (name == "CornerHouse")
-            for (int x = -7; x <= 7; x += 14)
-                Box(root.transform, "CornerPilaster", new Vector3(x, height / 2, -6.1f), new Vector3(.65f, height, .4f), white);
-        if (name == "CourtyardHouse")
-            Box(root.transform, "CourtyardArch", new Vector3(5, 1.8f, -6.18f), new Vector3(2.8f, 3.6f, .1f), metal, false);
         return root;
+    }
+
+    static void Solid(Transform parent, string name, Vector3 center, Vector3 size)
+    {
+        var obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = center;
+        obj.AddComponent<BoxCollider>().size = size;
     }
 
     static GameObject Store()
     {
         var root = new GameObject("Spar");
-        Box(root.transform, "Floor", new Vector3(0, .08f, 0), new Vector3(20, .16f, 14), stone);
-        Box(root.transform, "BackWall", new Vector3(0, 3, 7), new Vector3(20, 6, .3f), cream);
-        Box(root.transform, "LeftWall", new Vector3(-10, 3, 0), new Vector3(.3f, 6, 14), cream);
-        Box(root.transform, "RightWall", new Vector3(10, 3, 0), new Vector3(.3f, 6, 14), cream);
-        Box(root.transform, "Roof", new Vector3(0, 6, 0), new Vector3(20.3f, .25f, 14.3f), metal);
-        // The middle four metres remain open for walking and riding inside.
+        var t = root.transform;
+        Material wall = Mat("SparInteriorWall", new Color(.83f, .81f, .76f));
+        wall.SetFloat("_Smoothness", .12f);
+        Material glazing = Mat("SparDisplayGlass", new Color(.16f, .31f, .30f));
+        glazing.SetFloat("_Smoothness", .46f);
+        Material frame = Mat("SparWindowFrame", new Color(.075f, .09f, .095f));
+        Vector3 size = new Vector3(13.6f, 4f, 8.6f);
+        root.AddComponent<DistrictBuildingFootprint>().LocalBounds = new Bounds(new Vector3(0, 2f, 1.5f), size);
+
+        Box(t, "TileFloor", new Vector3(0, .045f, 1.5f), new Vector3(13.6f, .11f, 8.6f), stone);
+        Box(t, "FlatRoof", new Vector3(0, 3.71f, 1.5f), new Vector3(13.82f, .28f, 8.82f), frame);
+        Box(t, "Ceiling", new Vector3(0, 3.48f, 1.5f), new Vector3(13.16f, .10f, 8.16f), white);
+        Box(t, "BackWall", new Vector3(0, 1.84f, 5.68f), new Vector3(13.24f, 3.56f, .22f), wall);
+        var mount = new GameObject("WallMapMount").transform;
+        mount.SetParent(t, false);
+        mount.localPosition = new Vector3(0, 1.76f, 5.54f);
+        Box(mount, "MapBacking", new Vector3(0, 0, .027f), new Vector3(2.42f, 2.46f, .044f), wood, false);
         for (int side = -1; side <= 1; side += 2)
         {
-            Box(root.transform, "ShopFront", new Vector3(side * 6, 2, -7), new Vector3(8, 4, .18f), glass);
-            Box(root.transform, "DoorPost", new Vector3(side * 2, 2, -7.1f), new Vector3(.16f, 4, .25f), metal);
+            Box(t, "InteriorSideWall", new Vector3(side * 6.66f, 1.84f, 1.46f), new Vector3(.26f, 3.56f, 8.42f), wall);
+            Box(t, side < 0 ? "LeftFrontWall" : "RightFrontWall", new Vector3(side * 4.18f, 1.84f, -2.68f), new Vector3(4.90f, 3.56f, .25f), wall);
+            Box(t, "DisplayWindow", new Vector3(side * 4.2f, 1.64f, -2.827f), new Vector3(4.12f, 1.75f, .024f), glazing, false);
+            for (int divider = -1; divider <= 1; divider++)
+                Box(t, "WindowMullion", new Vector3(side * 4.2f + divider * 1.035f, 1.64f, -2.855f), new Vector3(.055f, 1.75f, .048f), frame, false);
+            Box(t, "WindowSill", new Vector3(side * 4.2f, .748f, -2.846f), new Vector3(4.24f, .085f, .14f), frame, false);
+            Box(t, "WindowCap", new Vector3(side * 4.2f, 2.535f, -2.838f), new Vector3(4.24f, .074f, .10f), frame, false);
+            Box(t, "DoorJamb", new Vector3(side * 1.74f, 1.39f, -2.75f), new Vector3(.16f, 2.56f, .30f), frame);
+            Box(t, "Skirting", new Vector3(side * 6.51f, .23f, 1.42f), new Vector3(.042f, .25f, 8.07f), stone, false);
         }
-        Box(root.transform, "ShopFascia", new Vector3(0, 4.9f, -7.1f), new Vector3(20, 1.7f, .2f), red);
-        Text(root.transform, "SPARSign", "SPAR", new Vector3(0, 4.9f, -7.24f), new Vector2(12, 1.4f), 12, Color.white);
-        Box(root.transform, "CoffeeCounter", new Vector3(5, .7f, 2), new Vector3(5, 1.2f, 1), wood);
-        Box(root.transform, "DispatchCounter", new Vector3(-5, .7f, 2), new Vector3(5, 1.2f, 1), green);
+        Box(t, "EntryLintel", new Vector3(0, 3.11f, -2.68f), new Vector3(3.42f, .85f, .24f), wall);
+        Box(t, "DoorHeader", new Vector3(0, 2.67f, -2.79f), new Vector3(3.63f, .123f, .39f), frame);
+        Box(t, "EntranceCanopy", new Vector3(0, 2.89f, -3.08f), new Vector3(4.75f, .13f, .78f), frame, false);
+        Box(t, "FrontFascia", new Vector3(0, 3.29f, -2.825f), new Vector3(13.49f, .58f, .087f), red, false);
+        Box(t, "SignFrame", new Vector3(0, 3.30f, -2.915f), new Vector3(4.76f, .76f, .135f), white, false);
+        var sign = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        sign.name = "SPARLogo";
+        sign.transform.SetParent(t, false);
+        sign.transform.localPosition = new Vector3(0, 3.30f, -2.988f);
+        sign.transform.localScale = new Vector3(4.52f, .67f, 1f);
+        sign.GetComponent<Renderer>().sharedMaterial = TexturedMaterial("SparLogo");
+        UnityEngine.Object.DestroyImmediate(sign.GetComponent<Collider>());
+
         for (int side = -1; side <= 1; side += 2)
         {
+            float x = side * 4.05f;
+            Box(t, side < 0 ? "DispatchCounter" : "CoffeeCounter", new Vector3(x, .55f, 2.78f), new Vector3(2.54f, .90f, .74f), side < 0 ? green : red);
+            Box(t, "Countertop", new Vector3(x, 1.019f, 2.78f), new Vector3(2.63f, .063f, .83f), wood);
+            AddModel(t, "CashRegister", new Vector3(x + side * .77f, 1.057f, 2.73f), new Vector3(.36f, .28f, .37f));
             var anchor = new GameObject(side < 0 ? "CuratorAnchor" : "BartenderAnchor");
-            anchor.transform.SetParent(root.transform, false);
-            anchor.transform.localPosition = new Vector3(side * 5, .16f, 3.2f);
-            anchor.transform.localRotation = Quaternion.Euler(0, 180, 0);
-            Text(root.transform, "CounterLabel", side < 0 ? "КУРАТОР / DISPATCH" : "КОФЕ / COFFEE", new Vector3(side * 5, 2.8f, 2.9f), new Vector2(5, .6f), 2.5f, Color.white);
+            anchor.transform.SetParent(t, false);
+            anchor.transform.localPosition = new Vector3(x, .10f, 3.61f);
+            anchor.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+            Text(t, "CounterLabel", side < 0 ? "КУРАТОР / DISPATCH" : "КОФЕ / COFFEE",
+                new Vector3(x, 2.62f, 5.52f), new Vector2(3.8f, .44f), 1.76f, metal.color);
+            var shelves = AddModel(t, "SparGondola", new Vector3(side * 3.05f, .106f, .38f), new Vector3(2.52f, 1.92f, .96f));
+            shelves.transform.localRotation = Quaternion.Euler(0, side * 90f, 0);
+            Solid(t, "GroceryShelfCollision", new Vector3(side * 3.05f, 1.06f, .38f), new Vector3(.94f, 1.92f, 2.50f));
+            for (int row = 0; row < 2; row++)
+            {
+                float z = -.16f + row * 3.77f;
+                Box(t, "LightPanel", new Vector3(side * 3.04f, 3.41f, z), new Vector3(1.82f, .043f, .39f), white, false);
+                var light = new GameObject("ShopLight");
+                light.transform.SetParent(t, false);
+                light.transform.localPosition = new Vector3(side * 3.04f, 2.75f, z);
+                var lamp = light.AddComponent<Light>();
+                lamp.type = LightType.Point;
+                lamp.range = 5.8f;
+                lamp.intensity = 1.5f;
+                lamp.color = new Color(1f, .95f, .89f);
+            }
         }
-        for (int i = -1; i <= 1; i++)
-            Box(root.transform, "GroceryShelf", new Vector3(i * 5, 1.2f, 6), new Vector3(3.6f, 2, .8f), wood);
-        var light = new GameObject("ShopLight");
-        light.transform.SetParent(root.transform, false); light.transform.localPosition = new Vector3(0, 4, 0);
-        var lamp = light.AddComponent<Light>(); lamp.type = LightType.Point; lamp.range = 18; lamp.intensity = 3;
         return root;
     }
+
 
     static GameObject Bench()
     {
@@ -201,18 +294,21 @@ public static class DistrictPrefabBuilder
         EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainStreet.unity");
         var loader = UnityEngine.Object.FindFirstObjectByType<RouteLoader>();
         var district = loader.gameObject.AddComponent<BaseDistrict>();
-        district.Initialize(UnityEngine.Object.FindFirstObjectByType<GameManager>());
+        district.Initialize(UnityEngine.Object.FindFirstObjectByType<GameManager>(), loader.Spar);
         if (district.roads.Count < 14) throw new Exception("Authored roads were not captured");
-        if (GameObject.Find("Spar(Clone)") == null || GameObject.Find("GorkaPark(Clone)") == null)
+        if (loader.Spar == null || GameObject.Find("GorkaPark") == null)
             throw new Exception("Landmark placement failed");
         var map = UnityEngine.Object.FindFirstObjectByType<MapTable3D>();
         map.Build3DMap(new SingleRouteData[0], district.roads[0].center);
         map.Build3DMap(new SingleRouteData[0]);
-        var store = GameObject.Find("Spar(Clone)").transform;
+        var store = loader.Spar.transform;
+        var mount = store.Find("WallMapMount");
+        if (mount == null || map.mapOrigin != mount || mount.Find("WallMap_Container") == null)
+            throw new Exception("The district map must be mounted inside SPAR");
         foreach (var npc in new[] { UnityEngine.Object.FindFirstObjectByType<CuratorNPC>().transform, UnityEngine.Object.FindFirstObjectByType<BartenderNPC>().transform })
         {
             Vector3 local = store.InverseTransformPoint(npc.position);
-            if (Mathf.Abs(local.x) > 9 || Mathf.Abs(local.z) > 6) throw new Exception("NPC is outside SPAR");
+            if (!loader.Spar.LocalBounds.Contains(local)) throw new Exception("NPC is outside SPAR");
         }
         foreach (var slot in district.traffic)
             if (Vector2.Distance(new Vector2(slot.startX, slot.startZ), new Vector2(slot.endX, slot.endZ)) < 1)

@@ -9,7 +9,6 @@ public class StreetBlock : MonoBehaviour
     private string rawHouse = "";
     private bool lastLangState = false;
     private bool initialized = false;
-    private StreetBlock physicalPlaque;
 
     void Awake()
     {
@@ -26,18 +25,10 @@ public class StreetBlock : MonoBehaviour
 
         rawStreet = data.street ?? "";
         rawHouse = data.house ?? "";
-        if (!name.StartsWith("AddressPlaque") && physicalPlaque == null && signText != null)
+        foreach (var plaque in GetComponentsInChildren<StreetBlock>(true))
         {
-            GameObject prefab = Resources.Load<GameObject>("District/AddressPlaque");
-            if (prefab != null)
-            {
-                var plaque = Instantiate(prefab, signText.transform.position, signText.transform.rotation);
-                plaque.transform.SetParent(transform, true);
-                physicalPlaque = plaque.GetComponent<StreetBlock>();
-                signText.gameObject.SetActive(false);
-            }
+            if (plaque != this) plaque.Setup(data);
         }
-        if (physicalPlaque != null) physicalPlaque.Setup(data);
         initialized = true;
         RefreshSign();
     }
@@ -59,7 +50,7 @@ public class StreetBlock : MonoBehaviour
         string hTxt = UITheme.IsEnglish ? rawHouse.Replace("д. ", "No. ").Replace("д.", "No. ") : rawHouse;
 
         if (!string.IsNullOrEmpty(sTxt) && !string.IsNullOrEmpty(hTxt))
-            signText.text = $"{sTxt}, {hTxt}";
+            signText.text = $"{sTxt}\n{hTxt}";
         else
             signText.text = sTxt + hTxt;
     }
