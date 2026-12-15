@@ -15,6 +15,8 @@ public static class StreetSurfaceDepth
 
     public static void Separate(Transform streets, Transform fixedStreets = null)
     {
+        if (streets == null) return;
+
         var placed = new List<Surface>();
         if (fixedStreets != null) ReadSurfaces(fixedStreets, placed);
         var moving = new List<Surface>();
@@ -39,8 +41,8 @@ public static class StreetSurfaceDepth
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
         {
             if (filter.sharedMesh == null || !filter.TryGetComponent(out MeshRenderer renderer)) continue;
-            var material = renderer.sharedMaterial;
-            if (material == null || (material.name != "Asphalt" && material.name != "Road")) continue;
+            if (!System.Array.Exists(renderer.sharedMaterials,
+                material => material != null && (material.name == "Asphalt" || material.name == "Road"))) continue;
 
             var t = filter.transform;
             if (Vector3.Dot(t.up, Vector3.up) < .9999f || renderer.bounds.size.y > 1f) continue;

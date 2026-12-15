@@ -39,26 +39,27 @@ public class CameraFollow : MonoBehaviour
 
     void LateUpdate()
     {
-        if (target == null || Mouse.current == null)
+        if (target == null)
             return;
 
-        if (Mouse.current.rightButton.wasPressedThisFrame)
+        Mouse mouse = Mouse.current;
+        if (mouse != null && mouse.rightButton.wasPressedThisFrame)
         {
             dragging = true;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
-        if (Mouse.current.rightButton.wasReleasedThisFrame)
+        if (mouse != null && mouse.rightButton.wasReleasedThisFrame)
         {
             dragging = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
 
-        if (dragging)
+        if (dragging && mouse != null)
         {
-            Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+            Vector2 mouseDelta = mouse.delta.ReadValue();
             yaw += mouseDelta.x * mouseSensitivity;
             pitch = Mathf.Clamp(
                 pitch - mouseDelta.y * mouseSensitivity,
@@ -72,27 +73,29 @@ public class CameraFollow : MonoBehaviour
         Vector3 direction = rotation * Vector3.back;
         Vector3 desiredPosition = lookPoint + direction * distance;
 
-        // Если между персонажем и камерой есть препятствие — приближаем камеру.
+        float followAlpha = 1f - Mathf.Exp(-smoothSpeed * Time.deltaTime);
+        Vector3 candidate = Vector3.Lerp(transform.position, desiredPosition, followAlpha);
+        Vector3 offset = candidate - lookPoint;
+        float candidateDistance = offset.magnitude;
+        if (candidateDistance <= Mathf.Epsilon)
+            return;
+
+        // Check the actual smoothed position, including when the camera swings around a corner.
+        direction = offset / candidateDistance;
         if (Physics.SphereCast(
             lookPoint,
             collisionRadius,
             direction,
             out RaycastHit hit,
-            distance,
+            candidateDistance,
             cameraCollisionMask,
             QueryTriggerInteraction.Ignore))
         {
-            desiredPosition = lookPoint + direction *
+            candidate = lookPoint + direction *
                 Mathf.Max(0f, hit.distance - collisionPadding);
         }
 
-        transform.position = Vector3.Lerp(
-            transform.position,
-            desiredPosition,
-            smoothSpeed * Time.deltaTime
-        );
-
-        transform.LookAt(lookPoint);
+        transform.SetPositionAndRotation(candidate, Quaternion.LookRotation(-direction));
     }
 
     void OnDisable()

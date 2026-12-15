@@ -74,6 +74,7 @@ public class RouteLoader : MonoBehaviour
 
     private string serverUrl = "http://127.0.0.1:5000/generate";
     private BaseDistrict baseDistrict;
+    private Transform authoredRoads;
     private Transform groundApron;
     private readonly BoxCollider[] districtEdges = new BoxCollider[4];
 
@@ -86,6 +87,9 @@ public class RouteLoader : MonoBehaviour
         if (obstaclePoolManager == null)
             obstaclePoolManager = FindFirstObjectByType<ObstaclePoolManager>();
 
+        authoredRoads = GameObject.Find("Roads")?.transform;
+        StreetSurfaceDepth.Separate(authoredRoads);
+        Physics.SyncTransforms();
         baseDistrict = gameObject.AddComponent<BaseDistrict>();
         baseDistrict.Initialize(gameManager, spar);
         ExtendGround(null);
@@ -101,53 +105,62 @@ public class RouteLoader : MonoBehaviour
 
     IEnumerator LoadRoutes()
     {
-        using (UnityWebRequest request = UnityWebRequest.Get(serverUrl))
+        const int maxAttempts = 10;
+        RoutesResponse response = null;
+        string lastError = "Сервер не ответил.";
+
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            request.timeout = 10;
-            yield return request.SendWebRequest();
-
-            if (request.result != UnityWebRequest.Result.Success)
+            using (UnityWebRequest request = UnityWebRequest.Get(serverUrl))
             {
-                Debug.LogError("Ошибка получения маршрутов: " + request.error);
-                yield break;
+                request.timeout = 3;
+                yield return request.SendWebRequest();
+
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    response = JsonUtility.FromJson<RoutesResponse>(request.downloadHandler.text);
+                    if (response != null && response.routes != null) break;
+                    lastError = "Не удалось прочитать данные маршрутов.";
+                }
+                else
+                {
+                    lastError = request.error;
+                }
             }
 
-            string json = request.downloadHandler.text;
-            RoutesResponse response = JsonUtility.FromJson<RoutesResponse>(json);
+            if (attempt < maxAttempts)
+                yield return new WaitForSecondsRealtime(1f);
+        }
 
-            if (response == null || response.routes == null)
-            {
-                Debug.LogError("Не удалось прочитать данные маршрутов.");
-                yield break;
-            }
+        if (response == null || response.routes == null)
+        {
+            Debug.LogError("Не удалось получить маршруты от Python backend: " + lastError);
+            yield break;
+        }
 
-            ExtendGround(response.routes);
-            BuildAllRoutes(response.routes);
-            StreetSurfaceDepth.Separate(generatedParent, GameObject.Find("Roads")?.transform);
-            Physics.SyncTransforms();
-            DialogDatabase.ServerBaseUrl = serverUrl.Replace("/generate", "");
-            if (response.dialogs != null) DialogDatabase.SetPack(response.dialogs);
+        ExtendGround(response.routes);
+        BuildAllRoutes(response.routes);
+        StreetSurfaceDepth.Separate(generatedParent, authoredRoads);
+        Physics.SyncTransforms();
+        DialogDatabase.ServerBaseUrl = serverUrl.Replace("/generate", "");
+        if (response.dialogs != null) DialogDatabase.SetPack(response.dialogs);
 
-            if (gameManager != null)
-            {
-                gameManager.SetRoutesCache(response.routes);
-                gameManager.SetPendingOrder(response.order);
-            }
+        if (gameManager != null)
+        {
+            gameManager.SetRoutesCache(response.routes);
+            gameManager.SetPendingOrder(response.order);
+        }
 
-            if (mapTable3D != null)
-            {
-                mapTable3D.Build3DMap(response.routes);
-            }
+        if (mapTable3D != null)
+            mapTable3D.Build3DMap(response.routes);
 
-            if (obstaclePoolManager != null && response.obstacles != null)
-            {
-                var slots = new System.Collections.Generic.List<ObstacleSlotData>(baseDistrict.traffic);
-                slots.AddRange(response.obstacles);
-                obstaclePoolManager.SetObstacleSlots(slots.ToArray());
-            }
+        if (obstaclePoolManager != null && response.obstacles != null)
+        {
+            var slots = new System.Collections.Generic.List<ObstacleSlotData>(baseDistrict.traffic);
+            slots.AddRange(response.obstacles);
+            obstaclePoolManager.SetObstacleSlots(slots.ToArray());
         }
     }
-
     void ExtendGround(SingleRouteData[] routes)
     {
         if (authoredGround == null || asphaltFoundation == null) return;

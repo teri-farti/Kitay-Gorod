@@ -114,28 +114,35 @@ The project separates visual presentation and physics from procedural world gene
 
 ### Release build (Windows, 1.0.0)
 
-The Python backend and Unity player are built as separate programs. The Unity client connects to `http://127.0.0.1:5000`; start the backend before launching the game. Automatic backend startup from the Unity player is not configured yet.
+The release is distributed as one self-extracting file: `The_kitay-gorod/Build/Release/KitayGorod-1.0.0.exe`. Run it to choose an extraction folder, then open `Windows-1.0.0/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
-1. **Build the Python backend** from the repository root in PowerShell:
+To rebuild it on Windows:
+
+1. **Build the Python backend** in PowerShell:
 
    ```powershell
    Set-Location .\The_kitay-gorod_Python
    .\venv\Scripts\python.exe -m pip install -r requirements.txt
    .\venv\Scripts\python.exe -m pip install pyinstaller
-   .\venv\Scripts\pyinstaller.exe --noconfirm --clean --onedir --name KitayGorodBackend app.py
+   .\venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --noconsole --name KitayGorodBackend app.py
+   Copy-Item .\dist\KitayGorodBackend.exe ..\The_kitay-gorod\Assets\StreamingAssets\KitayGorodBackend.exe -Force
    ```
 
-   Keep the entire `The_kitay-gorod_Python\dist\KitayGorodBackend` directory when distributing the game; the `.exe` depends on files beside it. Run `KitayGorodBackend.exe` first and leave it open.
+   The Unity player starts this backend automatically. The `StreamingAssets` copy is included in the player build.
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
-   - Open `The_kitay-gorod` and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, and set **Project Settings → Player → Version** to `1.0.0`.
-   - Under **Scenes in Build**, remove the missing `Assets/_Project/Scenes/MainMenu.unity` entry or replace it with an existing scene. Keep `Assets/_Project/Scenes/MainStreet.unity` enabled.
-   - Build to a new folder such as `Build/Windows-1.0.0`.
+   - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.0`.
+   - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
+   - Build to `The_kitay-gorod/Windows-1.0.0` (or use another folder and update `package_release.ps1` accordingly).
 
-3. **Run the release:** start `KitayGorodBackend.exe`, then launch the Unity player `.exe`. Distribute the complete Unity build folder together with the complete backend `dist\KitayGorodBackend` folder.
+3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
-To have one click start both programs, add a Unity launcher that starts the backend process before loading the game. The steps above create the backend executable and Unity player separately; they do not merge them into one `.exe`.
+   ```powershell
+   .\The_kitay-gorod\package_release.ps1
+   ```
+
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.0.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
@@ -200,7 +207,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.0-brightgreen?style=flat)
 
-Release 1.0.0 is complete. The project includes the playable Unity client, procedural Python backend, bilingual dialogue, localization, save progression, and audio systems. Build the backend executable and Unity player using the release steps in **Getting Started**.
+Release 1.0.0 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 
