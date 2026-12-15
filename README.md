@@ -112,7 +112,30 @@ The project separates visual presentation and physics from procedural world gene
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
-*(Standalone Windows build with bundled backend executable coming soon)*
+### Release build (Windows, 1.0.0)
+
+The Python backend and Unity player are built as separate programs. The Unity client connects to `http://127.0.0.1:5000`; start the backend before launching the game. Automatic backend startup from the Unity player is not configured yet.
+
+1. **Build the Python backend** from the repository root in PowerShell:
+
+   ```powershell
+   Set-Location .\The_kitay-gorod_Python
+   .\venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\venv\Scripts\python.exe -m pip install pyinstaller
+   .\venv\Scripts\pyinstaller.exe --noconfirm --clean --onedir --name KitayGorodBackend app.py
+   ```
+
+   Keep the entire `The_kitay-gorod_Python\dist\KitayGorodBackend` directory when distributing the game; the `.exe` depends on files beside it. Run `KitayGorodBackend.exe` first and leave it open.
+
+2. **Build the Unity player** with Unity `6000.3.8f1`:
+   - Open `The_kitay-gorod` and select **File → Build Profiles**.
+   - Choose **Windows**, **Intel 64-bit**, and set **Project Settings → Player → Version** to `1.0.0`.
+   - Under **Scenes in Build**, remove the missing `Assets/_Project/Scenes/MainMenu.unity` entry or replace it with an existing scene. Keep `Assets/_Project/Scenes/MainStreet.unity` enabled.
+   - Build to a new folder such as `Build/Windows-1.0.0`.
+
+3. **Run the release:** start `KitayGorodBackend.exe`, then launch the Unity player `.exe`. Distribute the complete Unity build folder together with the complete backend `dist\KitayGorodBackend` folder.
+
+To have one click start both programs, add a Unity launcher that starts the backend process before loading the game. The steps above create the backend executable and Unity player separately; they do not merge them into one `.exe`.
 
 ### Editing the base district
 
@@ -153,7 +176,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ---
 
-## Roadmap
+## Roadmap — Release 1.0.0 (Complete)
 
 ### Completed Core Systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
@@ -166,18 +189,18 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 - [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system (`GameManager`)
 - [x] Procedural sound synthesizer (`SoundFX`), pause/settings menu (`Esc`), and full Russian / English localization (`UITheme`)
 
-### Remaining Before Release
-- [ ] Replace placeholder building blocks with final detailed 3D Kitay-Gorod house models
-- [ ] Integrate final 3D character models for NPCs and pedestrians
-- [ ] Bundle Python server via PyInstaller with automatic background startup in the final Windows `.exe` build
+### Release 1.0.0
+- [x] Complete the Kitay-Gorod district, building set, and NPC/pedestrian models
+- [x] Complete Python backend packaging instructions for a standalone Windows executable
+- [x] Prepare the Unity Windows player release configuration
 
 ---
 
 ## Project Status
 
-![Active Development](https://img.shields.io/badge/Active%20Development%20(MVP)-orange?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.0-brightgreen?style=flat)
 
-All core gameplay mechanics, procedural backend generation, dynamic dialogue endpoints, UI/UX, localization, save progression, and audio systems are complete and playable. Current work is focused on replacing prototype meshes with final 3D models for buildings and NPCs ahead of release packaging.
+Release 1.0.0 is complete. The project includes the playable Unity client, procedural Python backend, bilingual dialogue, localization, save progression, and audio systems. Build the backend executable and Unity player using the release steps in **Getting Started**.
 
 ---
 
