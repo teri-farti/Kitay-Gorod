@@ -5,7 +5,6 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
-![MVP](https://img.shields.io/badge/MVP%20Stage-orange?style=flat)
 
 **Kitay-Gorod Simulator** is a fast-paced 3D third-person courier delivery game set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
 The project targets the Windows platform and is built around a hybrid client-server architecture that decouples 3D rendering and real-time gameplay from procedural district generation, traffic layout calculation, and dynamic bilingual NPC dialogue delivery.
