@@ -10,25 +10,20 @@ public class StreetBlock : MonoBehaviour
     private bool lastLangState = false;
     private bool initialized = false;
 
-    void Awake()
-    {
-        if (signText == null)
-            signText = GetComponentInChildren<TMP_Text>(true);
-    }
-
     public void Setup(BlockData data)
     {
         if (data == null) return;
 
+        // Only the nested plaques own text. The street root dispatches to them.
         if (signText == null)
-            signText = GetComponentInChildren<TMP_Text>(true);
+        {
+            foreach (var plaque in GetComponentsInChildren<StreetBlock>(true))
+                if (plaque.signText != null) plaque.Setup(data);
+            return;
+        }
 
         rawStreet = data.street ?? "";
         rawHouse = data.house ?? "";
-        foreach (var plaque in GetComponentsInChildren<StreetBlock>(true))
-        {
-            if (plaque != this) plaque.Setup(data);
-        }
         initialized = true;
         RefreshSign();
     }
@@ -47,7 +42,7 @@ public class StreetBlock : MonoBehaviour
         if (signText == null) return;
 
         string sTxt = UITheme.IsEnglish ? UITheme.TrStreet(rawStreet) : rawStreet;
-        string hTxt = UITheme.IsEnglish ? rawHouse.Replace("д. ", "No. ").Replace("д.", "No. ") : rawHouse;
+        string hTxt = UITheme.TrAddress(rawHouse);
 
         if (!string.IsNullOrEmpty(sTxt) && !string.IsNullOrEmpty(hTxt))
             signText.text = $"{sTxt}\n{hTxt}";

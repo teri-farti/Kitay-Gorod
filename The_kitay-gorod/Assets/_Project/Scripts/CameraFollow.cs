@@ -19,6 +19,7 @@ public class CameraFollow : MonoBehaviour
     public float collisionRadius = 0.25f;
     public float collisionPadding = 0.1f;
 
+    private Camera view;
     private float yaw;
     private float pitch;
     private bool dragging;
@@ -28,6 +29,7 @@ public class CameraFollow : MonoBehaviour
         if (target == null)
             return;
 
+        view = GetComponent<Camera>();
         Vector3 fromTarget = transform.position - target.position;
         distance = fromTarget.magnitude;
         yaw = Mathf.Atan2(fromTarget.x, fromTarget.z) * Mathf.Rad2Deg;
@@ -82,9 +84,17 @@ public class CameraFollow : MonoBehaviour
 
         // Check the actual smoothed position, including when the camera swings around a corner.
         direction = offset / candidateDistance;
+        // The near plane widens with the window. Keep its corners out of
+        // walls even when the centre ray clears the edge of a building.
+        float radius = collisionRadius;
+        if (view != null)
+        {
+            float halfHeight = view.nearClipPlane * Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * .5f);
+            radius = Mathf.Max(radius, halfHeight * Mathf.Sqrt(1 + view.aspect * view.aspect));
+        }
         if (Physics.SphereCast(
             lookPoint,
-            collisionRadius,
+            radius,
             direction,
             out RaycastHit hit,
             candidateDistance,

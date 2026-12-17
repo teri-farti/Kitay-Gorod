@@ -82,13 +82,13 @@ public class AtmosphericSky : MonoBehaviour
             sunCol = Color.Lerp(new Color(1f, 0.95f, 0.95f), new Color(1f, 0.78f, 0.66f), t);
             sunIntensity = Mathf.Lerp(1.25f, 1.0f, t);
             atmoThickness = Mathf.Lerp(0.62f, 0.75f, t);
-            exposure = 1.1f;
+            exposure = Mathf.Lerp(1.15f, 1.1f, t);
         }
         else if (hour < 20.5f)
         {
             float t = Mathf.InverseLerp(17.5f, 20.5f, hour);
-            topCol = Color.Lerp(new Color(0.22f, 0.36f, 0.66f), SunsetTop, t);
-            horCol = Color.Lerp(new Color(0.86f, 0.72f, 0.58f), SunsetHorizon, t);
+            topCol = Color.Lerp(new Color(0.28f, 0.36f, 0.74f), SunsetTop, t);
+            horCol = Color.Lerp(new Color(0.90f, 0.72f, 0.68f), SunsetHorizon, t);
             sunCol = Color.Lerp(new Color(1f, 0.76f, 0.48f), new Color(0.98f, 0.42f, 0.20f), t);
             sunIntensity = Mathf.Lerp(1.0f, 0.45f, t);
             atmoThickness = Mathf.Lerp(0.75f, 1.15f, t);
@@ -101,7 +101,7 @@ public class AtmosphericSky : MonoBehaviour
             horCol = Color.Lerp(SunsetHorizon, NightHorizon, t);
             sunCol = Color.Lerp(new Color(0.98f, 0.42f, 0.20f), new Color(0.38f, 0.46f, 0.68f), t);
             sunIntensity = Mathf.Lerp(0.45f, 0.18f, t);
-            atmoThickness = Mathf.Lerp(1.85f, 0.55f, t);
+            atmoThickness = Mathf.Lerp(1.15f, 0.55f, t);
             exposure = Mathf.Lerp(0.85f, 0.42f, t);
         }
 
@@ -127,16 +127,10 @@ public class AtmosphericSky : MonoBehaviour
             sunLight.color = sunCol;
             sunLight.intensity = sunIntensity;
 
-            float sunPitch;
-            if (hour <= 21f)
-            {
-                float dayP = Mathf.InverseLerp(9f, 21f, hour);
-                sunPitch = Mathf.Lerp(22f, 178f, dayP);
-            }
-            else
-            {
-                sunPitch = 38f;
-            }
+            // Keep the shadows continuous when the sun gives way to moonlight.
+            float sunPitch = hour <= 21f
+                ? Mathf.Lerp(22f, 163f, Mathf.InverseLerp(9f, 21f, hour))
+                : Mathf.SmoothStep(163f, 142f, Mathf.InverseLerp(21f, 23f, hour));
             sunLight.transform.rotation = Quaternion.Euler(sunPitch, -32f, 0f);
         }
 

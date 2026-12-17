@@ -91,6 +91,7 @@ public class BartenderNPC : MonoBehaviour
 
     void OnGUI()
     {
+        using var viewport = UITheme.BeginViewport();
         if (gameManager == null || gameManager.IsDayEnded() || gameManager.IsInMenu()) return;
         if (!GameManager.CanInteract(this)) return;
 
@@ -113,7 +114,7 @@ public class BartenderNPC : MonoBehaviour
         {
             float w = 720f;
             float h = 185f;
-            Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
+            Rect box = new Rect((UITheme.Width - w) * 0.5f, UITheme.Height - h - 26f, w, h);
 
             string title = pack != null ? UITheme.Tr(pack.titleRu, pack.titleEn) : UITheme.Tr("БАРМЕН", "BARTENDER");
             UITheme.DrawPanel(box, title, UITheme.AccentCyan);
@@ -154,7 +155,7 @@ public class BartenderNPC : MonoBehaviour
         {
             float w = 760f;
             float h = 305f;
-            Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
+            Rect box = new Rect((UITheme.Width - w) * 0.5f, UITheme.Height - h - 26f, w, h);
 
             string shopTitle = pack != null
                 ? UITheme.Tr(pack.shopTitleRu, pack.shopTitleEn)

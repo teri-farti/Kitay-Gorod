@@ -11,7 +11,21 @@ The project targets the Windows platform and is built around a hybrid client-ser
 
 ---
 
-[Download v1.0.1 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.1)
+[Download v1.0.2 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.2)
+
+## Changes in v1.0.2
+
+### Display and controls
+
+- Press **F11** or use the button in the main menu or pause menu to switch between borderless fullscreen and a resizable window.
+- Drag the window edges to change the aspect ratio. Menus, the HUD and dialogues scale to fit. F11 restores the previous window size when it fits the display.
+
+### Graphics and addresses
+
+- Enabled 4× MSAA, VSync and improved road texture filtering on Windows. Adjusted shadows, sunset lighting and distant streetlights to reduce flicker.
+- Fixed overlapping buildings at dead ends and moved misplaced plaques onto their facades. Realigned the SPAR store so the pavement stays outside.
+- Removed the old address boards and placeholder text from both street prefabs. The current bilingual enamel plaques remain.
+- New installations start in English. Existing language preferences are preserved. Quitting from the title screen no longer overwrites an unloaded save.
 
 ### Changes in v1.0.1
 
@@ -119,9 +133,9 @@ The project separates visual presentation and physics from procedural world gene
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
-### Release build (Windows, 1.0.1)
+### Release build (Windows, 1.0.2)
 
-The release is distributed as one self-extracting file: `The_kitay-gorod/Build/Release/KitayGorod-1.0.1.exe`. Run it to choose an extraction folder, then open `Windows-1.0.1/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
+The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-1.0.2.exe`. Run it to choose an extraction folder, then open `Windows-1.0.2/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
 To rebuild it on Windows:
 
@@ -139,9 +153,9 @@ To rebuild it on Windows:
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
    - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.1`.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.2`.
    - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
-   - Build to `The_kitay-gorod/Windows-1.0.1` (or use another folder and update `package_release.ps1` accordingly).
+   - Build to `The_kitay-gorod/Windows-1.0.2` (or use another folder and update `package_release.ps1` accordingly).
 
 3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
@@ -149,13 +163,13 @@ To rebuild it on Windows:
    .\The_kitay-gorod\package_release.ps1
    ```
 
-   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.1.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.2.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
 Open `Assets/_Project/Scenes/MainStreet.unity`. Keep authored road meshes beneath `Roads`, with `Road`/`Asphalt` materials, and house groups named `House` or `House (...)`. `BaseDistrict` captures their geometry before procedural routes spawn. Narrow surface strips remain visible on the map but do not receive car traffic. `Resources/District/Quarter.json` stores the additional lots, tree and bench placements, and triangulated park surfaces in world XZ coordinates. The base map, traffic and deliveries also initialize when the local backend is unavailable. The Python server is still required for the generated outer district and live dialogue API.
 
-Use **Kitay-Gorod → Rebuild district prefabs** to regenerate prefabs and materials. The separate validation command loads MainStreet in memory, checks the parcel, housing, parks, SPAR and map, and simulates 1,200 metres of travel for each base traffic slot. Run it with the editor closed.
+Use **Kitay-Gorod → Rebuild district prefabs** to regenerate prefabs and materials. The separate validation command loads MainStreet in memory, checks six UI sizes, both street prefabs in both languages, the parcel, housing, parks, SPAR and map, and simulates 1,200 metres of travel for each base traffic slot. Run it with the editor closed.
 
 ```powershell
 & 'C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Unity.exe' -batchmode -nographics -quit -projectPath "$PWD/The_kitay-gorod" -executeMethod DistrictPrefabBuilder.Validate -logFile "$PWD/district-validation.log"
@@ -190,7 +204,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ---
 
-## Roadmap — Release 1.0.1 (Complete)
+## Roadmap — Release 1.0.2 (Complete)
 
 ### Completed Core Systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
@@ -203,7 +217,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 - [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system (`GameManager`)
 - [x] Procedural sound synthesizer (`SoundFX`), pause/settings menu (`Esc`), and full Russian / English localization (`UITheme`)
 
-### Release 1.0.1
+### Release 1.0.2
 - [x] Complete the Kitay-Gorod district, building set, and NPC/pedestrian models
 - [x] Complete Python backend packaging instructions for a standalone Windows executable
 - [x] Prepare the Unity Windows player release configuration
@@ -212,9 +226,9 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Project Status
 
-![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.1-brightgreen?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.2-brightgreen?style=flat)
 
-Release 1.0.1 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
+Release 1.0.2 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 

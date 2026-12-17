@@ -121,6 +121,7 @@ public class DeliveryPoint : MonoBehaviour
 
     void OnGUI()
     {
+        using var viewport = UITheme.BeginViewport();
         if (gameManager == null || !gameManager.HasActiveOrder() || gameManager.IsDayEnded() || gameManager.IsInMenu())
             return;
         if (!GameManager.CanInteract(this)) return;
@@ -140,7 +141,7 @@ public class DeliveryPoint : MonoBehaviour
 
         float w = 660f;
         float h = 180f;
-        Rect box = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 26f, w, h);
+        Rect box = new Rect((UITheme.Width - w) * 0.5f, UITheme.Height - h - 26f, w, h);
 
         string title = pack != null
             ? UITheme.Tr(pack.titleRu, pack.titleEn)

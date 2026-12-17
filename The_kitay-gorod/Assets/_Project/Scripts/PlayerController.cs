@@ -354,6 +354,7 @@ public class PlayerController : MonoBehaviour
 
     void OnGUI()
     {
+        using var viewport = UITheme.BeginViewport();
         if (gameManager != null && (gameManager.IsInMenu() || gameManager.IsDayEnded())) return;
 
         Rect card = new Rect(16f, 182f, 390f, 34f);

@@ -76,6 +76,8 @@ public class RouteLoader : MonoBehaviour
     private BaseDistrict baseDistrict;
     private Transform authoredRoads;
     private Transform groundApron;
+    private readonly System.Collections.Generic.List<(Light light, float intensity)> streetLights = new();
+    private Camera streetCamera;
     private readonly BoxCollider[] districtEdges = new BoxCollider[4];
 
     void Start()
@@ -88,6 +90,8 @@ public class RouteLoader : MonoBehaviour
             obstaclePoolManager = FindFirstObjectByType<ObstaclePoolManager>();
 
         authoredRoads = GameObject.Find("Roads")?.transform;
+        streetCamera = Camera.main;
+        RegisterStreetLights(authoredRoads);
         StreetSurfaceDepth.Separate(authoredRoads);
         Physics.SyncTransforms();
         baseDistrict = gameObject.AddComponent<BaseDistrict>();
@@ -140,6 +144,7 @@ public class RouteLoader : MonoBehaviour
 
         ExtendGround(response.routes);
         BuildAllRoutes(response.routes);
+        RegisterStreetLights(generatedParent);
         StreetSurfaceDepth.Separate(generatedParent, authoredRoads);
         Physics.SyncTransforms();
         DialogDatabase.ServerBaseUrl = serverUrl.Replace("/generate", "");
@@ -159,6 +164,29 @@ public class RouteLoader : MonoBehaviour
             obstaclePoolManager.AddRoutes(response.routes, response.obstacles);
         }
     }
+    void RegisterStreetLights(Transform root)
+    {
+        if (root == null) return;
+        foreach (var light in root.GetComponentsInChildren<Light>())
+            if (light.type == LightType.Point && light.name == "Point_Light" && light.enabled)
+                streetLights.Add((light, light.intensity));
+    }
+
+    void LateUpdate()
+    {
+        // Hundreds of lamps compete for the same visible light list on long
+        // streets. Fade distant ones before the renderer drops nearby lights.
+        if (streetCamera == null) return;
+        Vector3 eye = streetCamera.transform.position;
+        foreach (var (lamp, intensity) in streetLights)
+        {
+            float distanceSq = (eye - lamp.transform.position).sqrMagnitude;
+            float fade = Mathf.InverseLerp(125f * 125f, 85f * 85f, distanceSq);
+            if (lamp.enabled != (fade > 0)) lamp.enabled = fade > 0;
+            if (fade > 0) lamp.intensity = intensity * fade;
+        }
+    }
+
     void ExtendGround(SingleRouteData[] routes)
     {
         if (authoredGround == null || asphaltFoundation == null) return;

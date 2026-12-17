@@ -295,11 +295,31 @@ public static class DistrictPrefabBuilder
     {
         EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainStreet.unity");
         var loader = UnityEngine.Object.FindFirstObjectByType<RouteLoader>();
+        ValidateBlock(loader.straightPrefab, 8);
+        ValidateBlock(loader.endPrefab, 14);
+        foreach (var window in new[] { new Vector2(640, 360), new Vector2(800, 600), new Vector2(540, 960),
+            new Vector2(1280, 720), new Vector2(3440, 1440), new Vector2(3840, 2160) })
+        {
+            float scale = UITheme.ScaleFor(window.x, window.y);
+            if (scale <= 0 || window.x / scale < 799.9f || window.y / scale < 579.9f)
+                throw new Exception("HUD does not fit " + window);
+        }
         var district = loader.gameObject.AddComponent<BaseDistrict>();
         district.Initialize(UnityEngine.Object.FindFirstObjectByType<GameManager>(), loader.Spar);
         if (district.roads.Count < 14) throw new Exception("Authored roads were not captured");
         if (loader.Spar == null || GameObject.Find("GorkaPark") == null)
             throw new Exception("Landmark placement failed");
+        // Check a grid over the shop floor for pavement that enters the store.
+        var shop = loader.Spar;
+        var streets = GameObject.Find("Roads").transform;
+        for (float x = -6.5f; x <= 6.5f; x += .25f)
+        for (float z = -2.55f; z <= 5.55f; z += .25f)
+        {
+            Vector3 sample = shop.transform.TransformPoint(new Vector3(x, 1, z));
+            foreach (var hit in Physics.RaycastAll(sample, Vector3.down, 1f))
+                if (hit.transform.IsChildOf(streets))
+                    throw new Exception("Street surface inside SPAR at " + hit.point);
+        }
         var map = UnityEngine.Object.FindFirstObjectByType<MapTable3D>();
         map.Build3DMap(new SingleRouteData[0], district.roads[0].center);
         map.Build3DMap(new SingleRouteData[0]);
@@ -325,6 +345,34 @@ public static class DistrictPrefabBuilder
         Debug.Log($"DISTRICT VALIDATED: {district.roads.Count} roads, {district.footprints.Count} footprints, {district.traffic.Count} moving slots");
         // Validation modifies an in-memory scene only.
     }
+
+    static void ValidateBlock(GameObject prefab, int expected)
+    {
+        var block = UnityEngine.Object.Instantiate(prefab);
+        bool original = UITheme.IsEnglish;
+        try
+        {
+            var root = block.GetComponent<StreetBlock>();
+            var labels = block.GetComponentsInChildren<TMP_Text>(true);
+            if (root.signText != null || labels.Length != expected || block.transform.Find("Adress") != null)
+                throw new Exception("Unexpected address geometry on " + prefab.name);
+            foreach (bool english in new[] { false, true })
+            {
+                UITheme.IsEnglish = english;
+                root.Setup(new BlockData { street = "ул. Маросейка", house = "д. 5, стр. 1" });
+                string address = english ? "Maroseyka St.\nNo. 5, Bldg. 1" : "ул. Маросейка\nд. 5, стр. 1";
+                foreach (var label in labels)
+                    if (label.text != address || !label.gameObject.activeInHierarchy)
+                        throw new Exception("Broken plaque on " + prefab.name);
+            }
+        }
+        finally
+        {
+            UITheme.IsEnglish = original;
+            UnityEngine.Object.DestroyImmediate(block);
+        }
+    }
+
     public static void ValidateTraffic(BaseDistrict district)
     {
         var network = new TrafficNetwork(district.roads);

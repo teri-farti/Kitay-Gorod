@@ -92,10 +92,15 @@ public class GameManager : MonoBehaviour
 
     private readonly List<SpawnedAddressPoint> spawnedBlocks = new List<SpawnedAddressPoint>();
     private SpawnedAddressPoint pendingTargetBlock;
+    void Awake()
+    {
+        // The map and plaques can be built before GameManager.Start.
+        UITheme.IsEnglish = PlayerPrefs.GetInt(SAVE_LANG_EN, 1) == 1;
+    }
+
     void Start()
     {
         ActiveDialogOwner = null;
-        UITheme.IsEnglish = PlayerPrefs.GetInt(SAVE_LANG_EN, 0) == 1;
         _ = SoundFX.Instance;
 
         endHour = 25f;
@@ -179,7 +184,8 @@ public class GameManager : MonoBehaviour
 
     public void QuitGame()
     {
-        SaveProgress();
+        // The title screen has not loaded the saved shift yet.
+        if (!inStartMenu) SaveProgress();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -517,6 +523,9 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame)
+            DisplayMode.Toggle();
+
         if (!inStartMenu && !dayEnded && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             TogglePauseMenu();
@@ -565,7 +574,10 @@ public class GameManager : MonoBehaviour
 
     void OnGUI()
     {
+        using var viewport = UITheme.BeginViewport();
         if (inStartMenu) { DrawStartMenuGUI(); return; }
+        if (isPaused) { DrawEscapePauseGUI(); return; }
+        if (dayEnded) { DrawEndOfDayGUI(); return; }
 
         Rect hud = new Rect(16f, 16f, 390f, 158f);
         string hudHeader = UITheme.Tr(
@@ -602,18 +614,15 @@ public class GameManager : MonoBehaviour
                 UITheme.Tr($"Возьмите коробку у Куратора  •  Сдано: <b>{deliveredToday}</b> ({totalDelivered})",
                            $"Pick up an order from Curator  •  Done: <b>{deliveredToday}</b> ({totalDelivered})"));
         }
-
-        if (isPaused) DrawEscapePauseGUI();
-        else if (dayEnded) DrawEndOfDayGUI();
     }
 
     void DrawEscapePauseGUI()
     {
-        UITheme.FillRect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.03f, 0.03f, 0.04f, 0.78f));
+        UITheme.FillRect(new Rect(0f, 0f, UITheme.Width, UITheme.Height), new Color(0.03f, 0.03f, 0.04f, 0.78f));
 
         float w = 480f;
-        float h = 390f;
-        Rect box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        float h = 418f;
+        Rect box = new Rect((UITheme.Width - w) * 0.5f, (UITheme.Height - h) * 0.5f, w, h);
         UITheme.DrawPanel(box, UITheme.Tr("ПАУЗА И НАСТРОЙКИ [ESC]", "PAUSE & SETTINGS [ESC]"), UITheme.AccentGold);
 
         UITheme.LabelSub(new Rect(box.x + 28f, box.y + 52f, w - 56f, 22f),
@@ -645,11 +654,13 @@ public class GameManager : MonoBehaviour
             SoundFX.SfxVolume, UITheme.AccentGreen);
         if (Mathf.Abs(newSfx - SoundFX.SfxVolume) > 0.001f) SoundFX.SetSfxVolume(newSfx);
 
-        if (UITheme.PrimaryButton(new Rect(box.x + 28f, box.y + 246f, w - 56f, 42f),
+        DisplayMode.DrawButton(new Rect(box.x + 28f, box.y + 242f, w - 56f, 38f));
+
+        if (UITheme.PrimaryButton(new Rect(box.x + 28f, box.y + 296f, w - 56f, 42f),
             UITheme.Tr("ВЕРНУТЬСЯ В ИГРУ [ESC]", "RESUME SHIFT [ESC]"), UITheme.AccentGreen))
             TogglePauseMenu();
 
-        if (UITheme.SecondaryButton(new Rect(box.x + 28f, box.y + 296f, 204f, 38f),
+        if (UITheme.SecondaryButton(new Rect(box.x + 28f, box.y + 350f, 204f, 38f),
             UITheme.Tr("В главное меню", "Main Menu")))
         {
             SaveProgress();
@@ -658,20 +669,21 @@ public class GameManager : MonoBehaviour
             Time.timeScale = 0f;
         }
 
-        if (UITheme.PrimaryButton(new Rect(box.x + 248f, box.y + 296f, 204f, 38f),
+        if (UITheme.PrimaryButton(new Rect(box.x + 248f, box.y + 350f, 204f, 38f),
             UITheme.Tr("ВЫЙТИ ИЗ ИГРЫ", "QUIT GAME"), UITheme.AccentRed))
             QuitGame();
     }
 
     void DrawStartMenuGUI()
     {
-        UITheme.FillRect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.03f, 0.04f, 0.07f, 0.72f));
+        UITheme.FillRect(new Rect(0f, 0f, UITheme.Width, UITheme.Height), new Color(0.03f, 0.04f, 0.07f, 0.72f));
 
         float w = 500f;
         float h = 385f;
-        Rect box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        Rect box = new Rect((UITheme.Width - w) * 0.5f, (UITheme.Height - h) * 0.5f, w, h);
         UITheme.DrawPanel(box, UITheme.Tr("КИТАЙ-ГОРОД", "KITAY-GOROD"), UITheme.AccentGold);
 
+        DisplayMode.DrawButton(new Rect(box.x + 24f, box.y + 46f, w - 170f, 28f));
         if (UITheme.SecondaryButton(new Rect(box.x + w - 134f, box.y + 46f, 110f, 28f), UITheme.IsEnglish ? "RU / EN: EN" : "RU / EN: RU"))
             SetLanguage(!UITheme.IsEnglish);
 
@@ -706,7 +718,7 @@ public class GameManager : MonoBehaviour
         {
             UITheme.LabelBody(new Rect(box.x + 32f, box.y + 92f, w - 64f, 65f),
                 UITheme.Tr("Добро пожаловать на смену по переулкам Китай-города.\nСверяйтесь с картой на стене, объезжайте машины и берите напитки в баре!",
-                           "Welcome to the night shift across Kitay-Gorod alleys.\nCheck the wall map, dodge traffic, and grab upgrades at the bar!"));
+                           "Welcome to your first shift in Kitay-Gorod.\nCheck the wall map, dodge traffic, and grab upgrades at the bar!"));
 
             if (UITheme.PrimaryButton(new Rect(box.x + 50f, box.y + 195f, w - 100f, 54f),
             UITheme.Tr("НАЧАТЬ ПЕРВУЮ СМЕНУ", "START FIRST SHIFT"), UITheme.AccentGold))
@@ -718,10 +730,10 @@ public class GameManager : MonoBehaviour
     }
     void DrawEndOfDayGUI()
     {
-        UITheme.FillRect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.06f, 0.72f));
+        UITheme.FillRect(new Rect(0f, 0f, UITheme.Width, UITheme.Height), new Color(0.02f, 0.03f, 0.06f, 0.72f));
         float w = 500f;
         float h = 350f;
-        Rect box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        Rect box = new Rect((UITheme.Width - w) * 0.5f, (UITheme.Height - h) * 0.5f, w, h);
         UITheme.DrawPanel(box, UITheme.Tr($"СМЕНА ДНЯ {currentDay} ОКОНЧЕНА  •  01:00 НОЧИ", $"DAY {currentDay} SHIFT COMPLETE  •  01:00 AM"), UITheme.AccentCyan);
         Rect stats = new Rect(box.x + 24f, box.y + 52f, w - 48f, 56f);
         UITheme.FillRect(stats, UITheme.BgCard);

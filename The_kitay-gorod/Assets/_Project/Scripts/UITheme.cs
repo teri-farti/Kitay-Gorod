@@ -2,7 +2,33 @@ using UnityEngine;
 
 public static class UITheme
 {
-    public static bool IsEnglish = false;
+    public static bool IsEnglish = true;
+
+    // Leave room for the widest dialogue (760 units) and for the HUD above it.
+    public static float ScaleFor(float width, float height)
+    {
+        float fit = Mathf.Min(width / 800f, height / 580f);
+        return Mathf.Min(fit, Mathf.Max(1f, Mathf.Min(width / 1440f, height / 900f)));
+    }
+
+    static float Scale => ScaleFor(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+    public static float Width => Screen.width / Scale;
+    public static float Height => Screen.height / Scale;
+
+    public readonly struct Viewport : System.IDisposable
+    {
+        readonly Matrix4x4 previous;
+
+        public Viewport(float scale)
+        {
+            previous = GUI.matrix;
+            GUI.matrix = previous * Matrix4x4.Scale(new Vector3(scale, scale, 1));
+        }
+
+        public void Dispose() => GUI.matrix = previous;
+    }
+
+    public static Viewport BeginViewport() => new Viewport(Scale);
 
     public static string Tr(string ru, string en)
     {
@@ -54,7 +80,8 @@ public static class UITheme
     public static string TrAddress(string raw)
     {
         if (!IsEnglish || string.IsNullOrEmpty(raw)) return raw;
-        return TrStreet(raw).Replace("д. ", "No. ").Replace("д.", "No. ");
+        return TrStreet(raw).Replace("д. ", "No. ").Replace("д.", "No. ")
+            .Replace("стр.", "Bldg.").Replace("А", "A");
     }
 
     private static Texture2D whiteTex;
@@ -167,7 +194,7 @@ public static class UITheme
         Init();
         float w = 360f;
         float h = 40f;
-        Rect r = new Rect((Screen.width - w) * 0.5f, Screen.height - 82f, w, h);
+        Rect r = new Rect((UITheme.Width - w) * 0.5f, UITheme.Height - 82f, w, h);
         FillRect(new Rect(r.x + 3f, r.y + 4f, r.width, r.height), new Color(0f, 0f, 0f, 0.5f));
         FillRect(r, BgDark);
         DrawOutline(r, 1.5f, BrassBorder);
