@@ -171,3 +171,6 @@ crashlytics-build.properties
 **/venv/
 **/.venv/
 **/.env
+
+# Versioned players are distributed through GitHub Releases.
+/The_kitay-gorod/Windows-*/

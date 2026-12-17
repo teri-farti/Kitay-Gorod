@@ -158,17 +158,34 @@ public class MapTable3D : MonoBehaviour
         if (district != null)
         foreach (var footprint in district.footprints)
         {
+            if (footprint.parkMesh != null)
+            {
+                var park = new GameObject(footprint.parkMesh.name);
+                park.transform.SetParent(mapHolder.transform, false);
+                park.transform.localPosition = new Vector3(-cachedCenterX * cachedScale, -cachedCenterZ * cachedScale, -.021f);
+                park.transform.localRotation = Quaternion.Euler(-90, 0, 0);
+                park.transform.localScale = Vector3.one * cachedScale;
+                park.AddComponent<MeshFilter>().sharedMesh = footprint.parkMesh;
+                park.AddComponent<MeshRenderer>().sharedMaterials = new[] { CreateMat(new Color(.2f, .46f, .25f)), cobbleMat };
+                if (footprint.title != null)
+                {
+                    string label = footprint.parkMesh.name == "Gorka" ? "Gorka Park" : "Ilyinsky Square";
+                    CreateStreetLabel(UITheme.Tr(footprint.title, label), new Vector3(
+                        (footprint.center.x - cachedCenterX) * cachedScale, (footprint.center.z - cachedCenterZ) * cachedScale, -.065f), 0);
+                }
+                continue;
+            }
             var model = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Release(model.GetComponent<Collider>());
-            model.name = footprint.road ? "AuthoredRoad" : footprint.park ? "GorkaPark" : "AuthoredBuilding";
+            model.name = footprint.road ? "AuthoredRoad" : "AuthoredBuilding";
             model.transform.SetParent(mapHolder.transform, false);
             model.transform.localPosition = new Vector3((footprint.center.x - cachedCenterX) * cachedScale,
                 (footprint.center.z - cachedCenterZ) * cachedScale, (footprint.road ? -.014f : -.035f) - footprintLayer++ * .000034f);
             model.transform.localRotation = Quaternion.Euler(0, 0, -footprint.rotation.eulerAngles.y);
             model.transform.localScale = new Vector3(footprint.size.x * cachedScale, footprint.size.z * cachedScale, footprint.road ? .008f : .035f);
-            model.GetComponent<Renderer>().sharedMaterial = footprint.road ? cobbleMat : footprint.park ? CreateMat(new Color(.2f, .46f, .25f)) : buildingWallMat;
+            model.GetComponent<Renderer>().sharedMaterial = footprint.road ? cobbleMat : buildingWallMat;
             if (!string.IsNullOrEmpty(footprint.title))
-                CreateStreetLabel(footprint.park && UITheme.IsEnglish ? "Gorka Park" : footprint.title,
+                CreateStreetLabel(footprint.title,
                     model.transform.localPosition + new Vector3(0, .04f, -.06f), 0);
         }
         if (targetWorldPos.HasValue)
@@ -504,8 +521,11 @@ public class MapTable3D : MonoBehaviour
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
         tmp.color = new Color(0.97f, 0.90f, 0.72f);
-        tmp.outlineWidth = 0.24f;
-        tmp.outlineColor = new Color(0.10f, 0.07f, 0.05f);
+        if (Application.isPlaying)
+        {
+            tmp.outlineWidth = 0.24f;
+            tmp.outlineColor = new Color(0.10f, 0.07f, 0.05f);
+        }
         tmp.rectTransform.sizeDelta = new Vector2(2.0f, 0.2f);
     }
 }

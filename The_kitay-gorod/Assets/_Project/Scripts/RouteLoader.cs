@@ -99,7 +99,7 @@ public class RouteLoader : MonoBehaviour
             gameManager.SetPendingOrder(new OrderData { city = "Москва, Китай-город", time = 120 });
         }
         if (mapTable3D != null) mapTable3D.Build3DMap(new SingleRouteData[0]);
-        if (obstaclePoolManager != null) obstaclePoolManager.SetObstacleSlots(baseDistrict.traffic.ToArray());
+        if (obstaclePoolManager != null) obstaclePoolManager.SetDistrict(baseDistrict);
         StartCoroutine(LoadRoutes());
     }
 
@@ -156,9 +156,7 @@ public class RouteLoader : MonoBehaviour
 
         if (obstaclePoolManager != null && response.obstacles != null)
         {
-            var slots = new System.Collections.Generic.List<ObstacleSlotData>(baseDistrict.traffic);
-            slots.AddRange(response.obstacles);
-            obstaclePoolManager.SetObstacleSlots(slots.ToArray());
+            obstaclePoolManager.AddRoutes(response.routes, response.obstacles);
         }
     }
     void ExtendGround(SingleRouteData[] routes)

@@ -13,6 +13,13 @@ public class DeliveryPoint : MonoBehaviour
     private string greetEn = "";
     private HumanoidProceduralAnim humanAnim;
 
+    void Awake()
+    {
+        // Interaction is distance-based. Ignore the imported skeleton in player
+        // and camera collision queries, keeping the recipient fixed on the pavement.
+        foreach (var mesh in GetComponentsInChildren<MeshCollider>(true)) mesh.enabled = false;
+    }
+
     void Start() { EnsureReferences(); }
 
     void OnEnable()

@@ -11,6 +11,14 @@ The project targets the Windows platform and is built around a hybrid client-ser
 
 ---
 
+[Download v1.0.1 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.1)
+
+### Changes in v1.0.1
+
+- A taped cardboard package appears on the scooter rack during deliveries.
+- Cars and pedestrians follow connected lanes around corners and turn around at dead ends. The pool loads moving traffic beyond the visible part of the city fog. Collision penalties use distance checks, with the imported skeleton colliders disabled.
+- The base district adds 50 buildings, Ilyinsky Square, an expanded Gorka Park, a boulevard and three gardens. The wall map uses the same park geometry. Lawns and paths share edges, and neighbouring house footprints have clearance.
+
 ## Vision
 
 The goal of this project is to explore and implement:
@@ -42,7 +50,7 @@ This project is developed as a **pet project / portfolio project** by **tf_game*
 - **Authored district (`BaseDistrict`):** The existing scene roads, sidewalks and building footprints appear on the wall map alongside generated streets. The map uses the scene layout rather than invented radial shortcuts, and marks SPAR, Gorka Park, the player and deliveries.
 - **Base-street deliveries and traffic:** Existing houses and new buildings have delivery anchors on the sidewalk. At least 35% of order selections prefer the base district (the remaining selections include all addresses). Base streets have one car per segment longer than 65 metres and pedestrians on both sidewalks; generated car density is reduced from 45% to 15% per spawn slot. Traffic follows actual authored road segments rather than rays from the world origin.
 - **SPAR and Gorka Park:** A stylized walk-in SPAR with an open entrance, grocery shelves, lighting, a coffee counter for the bartender and a dispatch counter for the curator. Both NPCs move into the store. A landscaped Gorka Park adds paths, raised gardens, steps, benches and trees; four additional house styles fill available roadside lots without overlapping captured building bounds.
-- **Reusable district prefabs:** `Assets/_Project/Resources/District` contains nine prefabs: four facade styles, SPAR, Gorka Park, a park bench, a linden tree and a raised blue-and-white enamel address plaque with a metal frame and mounting bolts. Plaques support RU/EN text on both base houses and generated street blocks.
+- **Reusable district prefabs:** `Assets/_Project/Resources/District` includes full building models, facade styles, SPAR, Gorka Park, a park bench, a linden tree and a raised blue-and-white enamel address plaque with a metal frame and mounting bolts. Plaques support RU/EN text on both base houses and generated street blocks.
 - **Interactive 3D Wall Map (`MapTable3D`):** Architectural wall-mounted 3D district plan at the base hub displaying radial streets, miniature buildings, live player pin, and a pulsing target beacon for the active delivery
 - **Dynamic Day-to-Night Atmosphere (`AtmosphericSky`):** Procedural skybox transitioning from warm morning light through sunset to deep night, paired with city fog and vehicle headlights/taillights
 - **Pooled Obstacles & Traffic (`ObstaclePoolManager`):**
@@ -111,9 +119,9 @@ The project separates visual presentation and physics from procedural world gene
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
-### Release build (Windows, 1.0.0)
+### Release build (Windows, 1.0.1)
 
-The release is distributed as one self-extracting file: `The_kitay-gorod/Build/Release/KitayGorod-1.0.0.exe`. Run it to choose an extraction folder, then open `Windows-1.0.0/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
+The release is distributed as one self-extracting file: `The_kitay-gorod/Build/Release/KitayGorod-1.0.1.exe`. Run it to choose an extraction folder, then open `Windows-1.0.1/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
 To rebuild it on Windows:
 
@@ -131,9 +139,9 @@ To rebuild it on Windows:
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
    - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.0`.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.1`.
    - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
-   - Build to `The_kitay-gorod/Windows-1.0.0` (or use another folder and update `package_release.ps1` accordingly).
+   - Build to `The_kitay-gorod/Windows-1.0.1` (or use another folder and update `package_release.ps1` accordingly).
 
 3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
@@ -141,16 +149,16 @@ To rebuild it on Windows:
    .\The_kitay-gorod\package_release.ps1
    ```
 
-   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.0.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.1.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
-Open `Assets/_Project/Scenes/MainStreet.unity`. Keep authored road meshes beneath `Roads`, with `Road`/`Asphalt` materials, and house groups named `House` or `House (...)`. `BaseDistrict` captures their geometry before procedural routes spawn. Narrow surface strips remain visible on the map but do not receive car traffic. New landmarks are placed in free roadside lots near the NPC hub at startup; base map, traffic and deliveries also initialize when the local backend is unavailable. The Python server is still required for the generated outer district and live dialogue API.
+Open `Assets/_Project/Scenes/MainStreet.unity`. Keep authored road meshes beneath `Roads`, with `Road`/`Asphalt` materials, and house groups named `House` or `House (...)`. `BaseDistrict` captures their geometry before procedural routes spawn. Narrow surface strips remain visible on the map but do not receive car traffic. `Resources/District/Quarter.json` stores the additional lots, tree and bench placements, and triangulated park surfaces in world XZ coordinates. The base map, traffic and deliveries also initialize when the local backend is unavailable. The Python server is still required for the generated outer district and live dialogue API.
 
-To rebuild the nine district prefabs and their materials, use **Kitay-Gorod → Rebuild district prefabs**. The builder also opens the main scene in memory and checks road capture, landmark placement, NPC positions inside SPAR, nonzero traffic paths, and repeated map rebuilding. It does not save the validation scene. Batch equivalent (Unity 6000.3.8f1):
+Use **Kitay-Gorod → Rebuild district prefabs** to regenerate prefabs and materials. The separate validation command loads MainStreet in memory, checks the parcel, housing, parks, SPAR and map, and simulates 1,200 metres of travel for each base traffic slot. Run it with the editor closed.
 
 ```powershell
-& 'C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Unity.exe' -batchmode -nographics -quit -projectPath "$PWD/The_kitay-gorod" -executeMethod DistrictPrefabBuilder.Build -logFile "$PWD/district-validation.log"
+& 'C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Unity.exe' -batchmode -nographics -quit -projectPath "$PWD/The_kitay-gorod" -executeMethod DistrictPrefabBuilder.Validate -logFile "$PWD/district-validation.log"
 ```
 
 The new buildings, park and shop are stylized game assets. Base house numbers are gameplay addresses, not a cadastral reconstruction of Moscow.
@@ -182,7 +190,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ---
 
-## Roadmap — Release 1.0.0 (Complete)
+## Roadmap — Release 1.0.1 (Complete)
 
 ### Completed Core Systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
@@ -195,7 +203,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 - [x] Hub NPCs (Curator, Bartender shop, Delivery Clients), economy, upgrades, and persistent save system (`GameManager`)
 - [x] Procedural sound synthesizer (`SoundFX`), pause/settings menu (`Esc`), and full Russian / English localization (`UITheme`)
 
-### Release 1.0.0
+### Release 1.0.1
 - [x] Complete the Kitay-Gorod district, building set, and NPC/pedestrian models
 - [x] Complete Python backend packaging instructions for a standalone Windows executable
 - [x] Prepare the Unity Windows player release configuration
@@ -204,9 +212,9 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Project Status
 
-![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.0-brightgreen?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.1-brightgreen?style=flat)
 
-Release 1.0.0 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
+Release 1.0.1 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 

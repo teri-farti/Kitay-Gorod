@@ -26,6 +26,8 @@ public static class DistrictPrefabBuilder
         Save(House("BrickHouse", "Brick", 12f), "BrickHouse");
         Save(House("CornerHouse", "Corner", 11f), "CornerHouse");
         Save(House("CourtyardHouse", "ZabelinaEstate", 9f), "CourtyardHouse");
+        Save(House("OchreBlock", "Ochre", 10.5f), "OchreBlock");
+        Save(House("CourtyardBlock", "Courtyard", 9f), "CourtyardBlock");
         Save(Store(), "Spar");
         Save(Park(), "GorkaPark");
         Save(Bench(), "ParkBench");
@@ -313,7 +315,35 @@ public static class DistrictPrefabBuilder
         foreach (var slot in district.traffic)
             if (Vector2.Distance(new Vector2(slot.startX, slot.startZ), new Vector2(slot.endX, slot.endZ)) < 1)
                 throw new Exception("Degenerate base traffic path");
+        if (district.footprints.FindAll(f => f.parkMesh != null).Count != 6 ||
+            district.footprints.FindAll(f => !f.road && !f.park).Count < 200)
+            throw new Exception("Incomplete central district");
+        var parcel = UnityEngine.Object.FindFirstObjectByType<GameManager>().playerOrderBox;
+        if (parcel.name != "DeliveryParcel" || parcel.transform.Find("Kraft") == null)
+            throw new Exception("Missing scooter parcel");
+        ValidateTraffic(district);
         Debug.Log($"DISTRICT VALIDATED: {district.roads.Count} roads, {district.footprints.Count} footprints, {district.traffic.Count} moving slots");
         // Validation modifies an in-memory scene only.
+    }
+    public static void ValidateTraffic(BaseDistrict district)
+    {
+        var network = new TrafficNetwork(district.roads);
+        int seed = 0;
+        foreach (var original in district.traffic)
+        {
+            var slot = JsonUtility.FromJson<ObstacleSlotData>(JsonUtility.ToJson(original));
+            var motion = new TrafficNetwork.Traveller(network, slot, seed++);
+            float heading = slot.rotY;
+            bool turned = false;
+            for (int step = 0; step < 2400; step++)
+            {
+                var before = new Vector2(slot.x, slot.z);
+                motion.Advance(slot, .5f);
+                float travelled = Vector2.Distance(before, new Vector2(slot.x, slot.z));
+                if (!(travelled > .25f && travelled < .501f)) throw new Exception("Discontinuous traffic at " + before);
+                if (Mathf.Abs(Mathf.DeltaAngle(heading, slot.rotY)) > 30) turned = true;
+            }
+            if (!turned) throw new Exception("No junction turn on " + slot.type + " route " + seed);
+        }
     }
 }

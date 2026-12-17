@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The authored scene is the source of truth for the central district.
-public class BaseDistrict : MonoBehaviour
+public partial class BaseDistrict : MonoBehaviour
 {
     public struct Footprint
     {
@@ -10,6 +10,7 @@ public class BaseDistrict : MonoBehaviour
         public Quaternion rotation;
         public bool road, park;
         public string title;
+        public Mesh parkMesh;
     }
     public struct Road
     {
@@ -19,7 +20,6 @@ public class BaseDistrict : MonoBehaviour
     public readonly List<Footprint> footprints = new List<Footprint>();
     public readonly List<Road> roads = new List<Road>();
     public readonly List<ObstacleSlotData> traffic = new List<ObstacleSlotData>();
-    readonly List<Bounds> occupied = new List<Bounds>();
     GameManager manager;
 
     public void Initialize(GameManager gameManager, DistrictBuildingFootprint spar = null)
@@ -81,24 +81,33 @@ public class BaseDistrict : MonoBehaviour
                 bool cityFootprint = bounds.size.y >= 3 && bounds.size.x >= 3 && bounds.size.z >= 3 &&
                     bounds.size.x <= 150 && bounds.size.z <= 150;
                 if (!cityFootprint && footprint == null) continue;
-                if (cityFootprint) AddBuilding(bounds);
+                if (footprint != null) AddBuilding(footprint);
+                else AddBuilding(bounds);
                 RegisterHouse(bounds, number++, part);
             }
         }
         if (spar != null)
         {
-            AddBuilding(spar.WorldBounds, title: "SPAR");
+            AddBuilding(spar, "SPAR");
             RegisterHouse(spar.WorldBounds, number++, spar.transform);
         }
-        CreateLandmarks(ref number);
+        BuildQuarter(ref number);
         foreach (Road road in roads) AddTraffic(road);
         Physics.SyncTransforms();
     }
 
-    void AddBuilding(Bounds bounds, bool park = false, string title = null)
+    void AddBuilding(Bounds bounds)
     {
-        occupied.Add(bounds);
-        footprints.Add(new Footprint { center = bounds.center, size = bounds.size, rotation = Quaternion.identity, park = park, title = title });
+        footprints.Add(new Footprint { center = bounds.center, size = bounds.size, rotation = Quaternion.identity });
+    }
+
+    void AddBuilding(DistrictBuildingFootprint building, string title = null)
+    {
+        var t = building.transform;
+        footprints.Add(new Footprint {
+            center = building.WorldBounds.center, size = Vector3.Scale(t.lossyScale, building.LocalBounds.size),
+            rotation = Quaternion.Euler(0, t.eulerAngles.y, 0), title = title
+        });
     }
 
     Road NearestRoad(Vector3 point, out Vector3 nearest)
@@ -152,60 +161,6 @@ public class BaseDistrict : MonoBehaviour
                 sign.SetParent(building, true);
             }
             sign.GetComponent<StreetBlock>().Setup(new BlockData { street = street, house = house });
-        }
-    }
-
-    bool FindLot(Vector3 near, Vector3 size, out Vector3 position, out Quaternion rotation)
-    {
-        position = Vector3.zero; rotation = Quaternion.identity;
-        float best = float.MaxValue;
-        foreach (Road road in roads)
-        for (float along = -road.length / 2 + size.x; along < road.length / 2 - size.x; along += 15)
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Vector3 p = road.center + road.forward * along + road.right * side * (road.width / 2 + size.z / 2 + 2.5f);
-            Quaternion r = Quaternion.LookRotation(road.right * side);
-            Bounds lot = BuildingBounds(p, size, r);
-            lot.Expand(2);
-            bool blocked = occupied.Exists(b => b.Intersects(lot));
-            foreach (Road other in roads)
-            {
-                Vector3 q = other.center + other.forward * Mathf.Clamp(Vector3.Dot(p - other.center, other.forward), -other.length / 2, other.length / 2);
-                if (Mathf.Abs(Vector3.Dot(p - q, other.right)) < other.width / 2 + Mathf.Min(size.x, size.z) / 2 && Vector3.Distance(p, q) < other.width / 2 + Mathf.Max(size.x, size.z) / 2) blocked = true;
-            }
-            float d = (p - near).sqrMagnitude;
-            if (!blocked && d < best) { best = d; position = p; rotation = r; }
-        }
-        return best < float.MaxValue;
-    }
-
-    static Bounds BuildingBounds(Vector3 position, Vector3 size, Quaternion rotation)
-    {
-        Vector3 x = rotation * Vector3.right * size.x;
-        Vector3 z = rotation * Vector3.forward * size.z;
-        return new Bounds(position + Vector3.up * size.y / 2,
-            new Vector3(Mathf.Abs(x.x) + Mathf.Abs(z.x), size.y, Mathf.Abs(x.z) + Mathf.Abs(z.z)));
-    }
-
-    void CreateLandmarks(ref int number)
-    {
-        var curator = FindFirstObjectByType<CuratorNPC>();
-        Vector3 hub = curator != null ? curator.transform.position : roads[0].center;
-        var park = GameObject.Find("GorkaPark");
-        if (park != null && park.TryGetComponent(out DistrictBuildingFootprint parkFootprint))
-            AddBuilding(parkFootprint.WorldBounds, true, "Парк Горка / Зига");
-        string[] names = { "OchreHouse", "BrickHouse", "CornerHouse", "CourtyardHouse" };
-        foreach (string name in names)
-        {
-            GameObject prefab = Resources.Load<GameObject>("District/" + name);
-            if (prefab == null) continue;
-            var footprint = prefab.GetComponent<DistrictBuildingFootprint>();
-            Vector3 size = footprint != null ? footprint.LocalBounds.size : new Vector3(32, 4, 24);
-            if (!FindLot(hub, size, out Vector3 p, out Quaternion r)) continue;
-            var building = Instantiate(prefab, p, r, transform);
-            Bounds bounds = BuildingBounds(p, size, r);
-            AddBuilding(bounds);
-            RegisterHouse(bounds, number++, building.transform);
         }
     }
 

@@ -57,10 +57,9 @@ public class ObstaclePoolManager : MonoBehaviour
     }
 
     private ObstacleSlotData[] allSlots;
-    private float[] dirX;
-    private float[] dirZ;
-    private float[] routeLength;
-    private float[] currentProgress;
+    private TrafficNetwork network;
+    private TrafficNetwork.Traveller[] travellers;
+    private readonly RaycastHit[] surfaceHits = new RaycastHit[16];
     private float[] cachedSurfaceY;
     private bool[] surfaceResolved;
 
@@ -81,39 +80,36 @@ public class ObstaclePoolManager : MonoBehaviour
         EnsureSharedAmbientClips();
     }
 
-    public void SetObstacleSlots(ObstacleSlotData[] slots)
+    public void SetDistrict(BaseDistrict district)
     {
         ClearAllActive();
-        allSlots = slots;
-        if (allSlots == null) return;
+        network = new TrafficNetwork(district.roads);
+        allSlots = Array.Empty<ObstacleSlotData>();
+        AppendSlots(district.traffic.ToArray());
+    }
 
-        int count = allSlots.Length;
-        dirX = new float[count];
-        dirZ = new float[count];
-        routeLength = new float[count];
-        currentProgress = new float[count];
-        cachedSurfaceY = new float[count];
-        surfaceResolved = new bool[count];
+    public void AddRoutes(SingleRouteData[] routes, ObstacleSlotData[] slots)
+    {
+        network.AddRoutes(routes);
+        AppendSlots(slots);
+    }
 
-        for (int i = 0; i < count; i++)
+    void AppendSlots(ObstacleSlotData[] slots)
+    {
+        int first = allSlots.Length;
+        int count = first + slots.Length;
+        Array.Resize(ref allSlots, count);
+        Array.Resize(ref travellers, count);
+        Array.Resize(ref cachedSurfaceY, count);
+        Array.Resize(ref surfaceResolved, count);
+        slots.CopyTo(allSlots, first);
+        for (int i = first; i < count; i++)
         {
-            ObstacleSlotData s = allSlots[i];
-            cachedSurfaceY[i] = s.y;
-            if (s.speed <= 0.01f) continue;
-
-            float dx = s.endX - s.startX;
-            float dz = s.endZ - s.startZ;
-            float len = Mathf.Sqrt(dx * dx + dz * dz);
-            if (len < 0.5f) { s.speed = 0f; continue; }
-
-            routeLength[i] = len;
-            dirX[i] = dx / len;
-            dirZ[i] = dz / len;
-            float proj = (s.x - s.startX) * dirX[i] + (s.z - s.startZ) * dirZ[i];
-            currentProgress[i] = Mathf.Clamp(proj, 0f, len);
+            var slot = allSlots[i];
+            cachedSurfaceY[i] = slot.y;
+            if (slot.speed > .01f) travellers[i] = new TrafficNetwork.Traveller(network, slot, i);
         }
-
-        RefreshAroundPlayer();
+        if (player != null) RefreshAroundPlayer();
     }
 
     void Update()
@@ -137,30 +133,8 @@ public class ObstaclePoolManager : MonoBehaviour
             ObstacleSlotData slot = allSlots[i];
             if (slot.speed <= 0.01f) continue;
 
-            float len = routeLength[i];
-            if (len <= 0.5f) continue;
-
-            bool isCar = slot.type == "car";
-            float mult = isCar ? carSpeedMultiplier : personSpeedMultiplier;
-            float currentSpd = slot.speed * mult;
-            currentProgress[i] += currentSpd * dt;
-
-            if (isCar)
-            {
-                if (currentProgress[i] > len) currentProgress[i] -= len;
-            }
-            else if (currentProgress[i] >= len)
-            {
-                currentProgress[i] = 0f;
-                float tx = slot.startX; float tz = slot.startZ;
-                slot.startX = slot.endX; slot.startZ = slot.endZ;
-                slot.endX = tx; slot.endZ = tz;
-                dirX[i] = -dirX[i]; dirZ[i] = -dirZ[i];
-                slot.rotY = (slot.rotY + 180f) % 360f;
-            }
-
-            slot.x = slot.startX + dirX[i] * currentProgress[i];
-            slot.z = slot.startZ + dirZ[i] * currentProgress[i];
+            float currentSpd = slot.speed * (slot.type == "car" ? carSpeedMultiplier : personSpeedMultiplier);
+            travellers[i].Advance(slot, currentSpd * dt);
 
             if (activeObstacles.TryGetValue(i, out PooledEntry entry) && entry != null && entry.obj != null)
             {
@@ -178,19 +152,21 @@ public class ObstaclePoolManager : MonoBehaviour
         if (!surfaceResolved[slotIdx] || slot.speed > 0.01f)
         {
             surfaceResolved[slotIdx] = false;
-            string expectedMaterial = slot.type == "car" ? "Road" : "Asphalt";
-            Vector3 rayStart = new Vector3(slot.x, slot.y + 6f, slot.z);
-            RaycastHit[] hits = Physics.RaycastAll(rayStart, Vector3.down, 14f);
+            Vector3 rayStart = new Vector3(slot.x, slot.y + 1.1f, slot.z);
+            int count = Physics.RaycastNonAlloc(rayStart, Vector3.down, surfaceHits, 2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float bestY = float.MinValue;
-            for (int h = 0; h < hits.Length; h++)
+            for (int h = 0; h < count; h++)
             {
-                Collider col = hits[h].collider;
-                if (col == null || col.isTrigger) continue;
+                var hit = surfaceHits[h];
+                Collider col = hit.collider;
+                if (hit.normal.y < .85f || Mathf.Abs(hit.point.y - slot.y) > .62f) continue;
                 if (col.CompareTag("Obstacle") || col.CompareTag("Player")) continue;
                 if (col.name == "Asphalt Foundation" || col.name == "WideAsphaltBase" || col.name == "EndPlazaAsphalt") continue;
-                if (!col.TryGetComponent(out Renderer surface) || surface.sharedMaterial == null ||
-                    surface.sharedMaterial.name != expectedMaterial || hits[h].normal.y < .65f) continue;
-                if (hits[h].point.y > bestY) bestY = hits[h].point.y;
+                if (!col.TryGetComponent(out Renderer surface) || surface.sharedMaterial == null) continue;
+                string material = surface.sharedMaterial.name;
+                if (material == "Asphalt" || (slot.speed > .01f && material == "Road"))
+                    bestY = Mathf.Max(bestY, hit.point.y);
             }
             if (bestY > -999f)
             {
@@ -205,7 +181,8 @@ public class ObstaclePoolManager : MonoBehaviour
     {
         float rotFix = GetRotationOffset(slot.type, entry.variantIndex);
         float baseSurfaceY = ResolveGroundY(idx, slot);
-        bool onSurface = surfaceResolved[idx] || !snapToSurfaceRaycast;
+        // Keep the last valid elevation across a seam or missed ray at a crossing.
+        bool onSurface = slot.speed > .01f || surfaceResolved[idx] || !snapToSurfaceRaycast;
         float typeExtra = carHeightExtra;
         if (slot.type == "person") typeExtra = personHeightExtra;
         else if (slot.type == "trash") typeExtra = trashHeightExtra;
@@ -234,13 +211,21 @@ public class ObstaclePoolManager : MonoBehaviour
         Vector3 pPos = player.position;
         float spawnSq = spawnRadius * spawnRadius;
         float despawnSq = despawnRadius * despawnRadius;
+        // Preload moving traffic in the opaque part of the city fog. Include camera
+        // offset, headlight range and travel between pool updates.
+        Camera cam = Camera.main;
+        float range = cam != null ? cam.farClipPlane * Mathf.Sqrt(1 + Mathf.Pow(Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * .5f) * cam.aspect, 2)) : 1000;
+        if (RenderSettings.fog && RenderSettings.fogMode == FogMode.ExponentialSquared && RenderSettings.fogDensity > 0)
+            range = Mathf.Min(range, 2.5f / RenderSettings.fogDensity);
+        float preload = Mathf.Max(spawnRadius, range + 40);
+        float release = Mathf.Max(despawnRadius, preload + 45);
 
         List<int> toRemove = null;
         foreach (var kvp in activeObstacles)
         {
             ObstacleSlotData slot = allSlots[kvp.Key];
             float dx = slot.x - pPos.x; float dz = slot.z - pPos.z;
-            if ((dx * dx + dz * dz) > despawnSq)
+            if ((dx * dx + dz * dz) > (slot.speed > .01f ? release * release : despawnSq))
             {
                 if (toRemove == null) toRemove = new List<int>();
                 toRemove.Add(kvp.Key);
@@ -262,7 +247,7 @@ public class ObstaclePoolManager : MonoBehaviour
             if (activeObstacles.ContainsKey(i)) continue;
             ObstacleSlotData slot = allSlots[i];
             float dx = slot.x - pPos.x; float dz = slot.z - pPos.z;
-            if ((dx * dx + dz * dz) <= spawnSq)
+            if ((dx * dx + dz * dz) <= (slot.speed > .01f ? preload * preload : spawnSq))
             {
                 PooledEntry entry = GetFromPool(slot.type, i);
                 if (entry != null && entry.obj != null)
@@ -307,8 +292,26 @@ public class ObstaclePoolManager : MonoBehaviour
         if (prefab == null) return null;
 
         GameObject created = Instantiate(prefab, Vector3.zero, Quaternion.identity, transform);
-        float bottomOffset = CalculateGroundLift(created);
-        if (type == "car" || type == "person") ApplyObstacleTagRecursively(created);
+        if (type == "car")
+        {
+            // Imported units vary from centimetres to hundreds of metres per unit.
+            // Keep the lights and collision dimensions in a metre-scale frame.
+            var model = created.transform;
+            created = new GameObject(prefab.name + " Traffic");
+            created.transform.SetParent(transform, true);
+            model.SetParent(created.transform, true);
+            Bounds bounds = ModelBounds(created);
+            model.localScale *= Mathf.Min(1, 2.05f / Mathf.Min(bounds.size.x, bounds.size.z));
+        }
+        float bottomOffset = created.transform.position.y - ModelBounds(created).min.y;
+        if (type == "car" || type == "person")
+        {
+            // Moving hits use the planar distance test. Imported per-bone colliders
+            // must never push the rider or become a ground surface.
+            created.tag = "Obstacle";
+            foreach (var collider in created.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            foreach (var body in created.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
+        }
 
         HumanoidProceduralAnim hAnim = null;
         if (type == "car")
@@ -331,14 +334,7 @@ public class ObstaclePoolManager : MonoBehaviour
 
     void AttachCarHeadlights(GameObject carObj, int variantIndex)
     {
-        Renderer[] rends = carObj.GetComponentsInChildren<Renderer>();
-        Bounds b = new Bounds(carObj.transform.position + Vector3.up * 0.6f, new Vector3(1.8f, 1.2f, 3.8f));
-        if (rends != null && rends.Length > 0)
-        {
-            b = rends[0].bounds;
-            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
-        }
-
+        Bounds b = ModelBounds(carObj);
         float rotFix = GetRotationOffset("car", variantIndex);
         Vector3 worldFwd = Quaternion.Euler(0f, -rotFix, 0f) * Vector3.forward;
         Vector3 worldRight = Quaternion.Euler(0f, -rotFix, 0f) * Vector3.right;
@@ -436,23 +432,13 @@ public class ObstaclePoolManager : MonoBehaviour
         return seedIndex % arr.Length;
     }
 
-    float CalculateGroundLift(GameObject instance)
+    static Bounds ModelBounds(GameObject instance)
     {
         Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
-        if (renderers == null || renderers.Length == 0) return 0f;
+        if (renderers.Length == 0) return new Bounds(instance.transform.position, Vector3.one);
         Bounds combined = renderers[0].bounds;
         for (int i = 1; i < renderers.Length; i++) combined.Encapsulate(renderers[i].bounds);
-        return instance.transform.position.y - combined.min.y;
-    }
-
-    void ApplyObstacleTagRecursively(GameObject obj)
-    {
-        try
-        {
-            obj.tag = "Obstacle";
-            foreach (Transform child in obj.transform) ApplyObstacleTagRecursively(child.gameObject);
-        }
-        catch (UnityException) { }
+        return combined;
     }
 
     void ReturnToPool(string type, PooledEntry entry)

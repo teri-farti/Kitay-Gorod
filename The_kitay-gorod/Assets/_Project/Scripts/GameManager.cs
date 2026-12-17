@@ -407,7 +407,7 @@ public class GameManager : MonoBehaviour
         deliveryPointObject.transform.rotation = target.blockTransform.rotation * Quaternion.Euler(0f, -90f, 0f);
         deliveryPointObject.SetActive(true);
 
-        Renderer[] rends = deliveryPointObject.GetComponentsInChildren<Renderer>();
+        var rends = deliveryPointObject.GetComponentsInChildren<SkinnedMeshRenderer>();
         if (rends != null && rends.Length > 0)
         {
             Bounds b = rends[0].bounds;
@@ -419,8 +419,8 @@ public class GameManager : MonoBehaviour
         Rigidbody rb = deliveryPointObject.GetComponent<Rigidbody>();
         if (rb != null)
         {
+            rb.isKinematic = true;
             rb.position = deliveryPointObject.transform.position;
-            rb.linearVelocity = Vector3.zero;
         }
 
         if (cc != null) cc.enabled = true;
