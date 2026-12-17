@@ -11,7 +11,14 @@ The project targets the Windows platform and is built around a hybrid client-ser
 
 ---
 
-[Download v1.0.2 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.2)
+[Download v1.0.3 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.3)
+
+## Changes in v1.0.3
+
+- Traffic cars keep their warm headlights without the purple spheres.
+- Pedestrians alternate their steps and swing their arms in time with their speed.
+- The delivery box rests on a rear rack attached to the scooter.
+- The center stand folds up when you ride and lowers after you stop.
 
 ## Changes in v1.0.2
 
@@ -133,9 +140,9 @@ The project separates visual presentation and physics from procedural world gene
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
-### Release build (Windows, 1.0.2)
+### Release build (Windows, 1.0.3)
 
-The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-1.0.2.exe`. Run it to choose an extraction folder, then open `Windows-1.0.2/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
+The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-1.0.3.exe`. Run it to choose an extraction folder, then open `Windows-1.0.3/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
 To rebuild it on Windows:
 
@@ -153,9 +160,9 @@ To rebuild it on Windows:
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
    - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.2`.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.3`.
    - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
-   - Build to `The_kitay-gorod/Windows-1.0.2` (or use another folder and update `package_release.ps1` accordingly).
+   - Build to `The_kitay-gorod/Windows-1.0.3` (or use another folder and update `package_release.ps1` accordingly).
 
 3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
@@ -163,7 +170,7 @@ To rebuild it on Windows:
    .\The_kitay-gorod\package_release.ps1
    ```
 
-   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.2.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.3.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
@@ -204,7 +211,7 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ---
 
-## Roadmap — Release 1.0.2 (Complete)
+## Roadmap — Release 1.0.3 (Complete)
 
 ### Completed Core Systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
@@ -226,9 +233,9 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Project Status
 
-![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.2-brightgreen?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.3-brightgreen?style=flat)
 
-Release 1.0.2 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
+Release 1.0.3 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 

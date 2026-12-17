@@ -129,12 +129,17 @@ public class HumanoidProceduralAnim : MonoBehaviour
 
     void Reach(Transform upper, Transform lower, Transform tip, Transform target, Vector3 bend)
     {
-        if (upper == null || lower == null || tip == null || target == null) return;
+        if (target != null) Reach(upper, lower, tip, target.position, bend);
+    }
+
+    void Reach(Transform upper, Transform lower, Transform tip, Vector3 target, Vector3 bend)
+    {
+        if (upper == null || lower == null || tip == null) return;
         upper.localRotation = baseRot[upper];
         lower.localRotation = baseRot[lower];
         float a = Vector3.Distance(upper.position, lower.position);
         float b = Vector3.Distance(lower.position, tip.position);
-        Vector3 offset = target.position - upper.position;
+        Vector3 offset = target - upper.position;
         if (offset.sqrMagnitude < .000001f || a + b < .002f) return;
         Vector3 direction = offset.normalized;
         float distance = Mathf.Clamp(offset.magnitude, Mathf.Abs(a - b) + .001f, a + b - .001f);
@@ -153,6 +158,45 @@ public class HumanoidProceduralAnim : MonoBehaviour
     }
 
     void Remember(Transform t) { if (t != null && !baseRot.ContainsKey(t)) baseRot[t] = t.localRotation; }
+
+    void Walk(float dt)
+    {
+        // A planted foot travels backwards in model space at the traffic speed.
+        float stride = Mathf.Clamp(1.05f + moveSpeed * .18f, 1.1f, 1.64f);
+        phase = Mathf.Repeat(phase + moveSpeed * dt / stride, 1f);
+        float reach = moveSpeed > .01f ? stride * .25f : 0f;
+        float swing = Mathf.Cos(phase * 2f * Mathf.PI) * reach;
+        // Lower the hips at full extension so the knee can stay slightly bent.
+        if (visualRoot != transform)
+            visualRoot.localPosition = baseVisualLocalPos - Vector3.up * (.012f + .66f * swing * swing);
+
+        Step(leftThigh, leftCalf, leftFoot, phase, reach, -1f);
+        Step(rightThigh, rightCalf, rightFoot, Mathf.Repeat(phase + .5f, 1f), reach, 1f);
+        SwingArm(leftArm, swing * 55f);
+        SwingArm(rightArm, -swing * 55f);
+    }
+
+    void Step(Transform thigh, Transform calf, Transform foot, float cycle, float reach, float side)
+    {
+        if (thigh == null || calf == null || foot == null) return;
+        float swing = Mathf.Max(0f, 2f * cycle - 1f);
+        float lift = reach * .32f * Mathf.Sin(Mathf.PI * swing);
+        float z = cycle < .5f ? reach * (1f - 4f * cycle) : Mathf.SmoothStep(-reach, reach, swing);
+        Vector3 hip = transform.InverseTransformPoint(thigh.position);
+        Vector3 target = new Vector3(hip.x * .8f, .09f + lift, hip.z + z);
+        Reach(thigh, calf, foot, transform.TransformPoint(target), transform.forward);
+        // Both traffic rigs use mirrored ankle axes, with local Z pointing right.
+        float toePitch = lift * 150f * (1f - swing);
+        foot.rotation = Quaternion.AngleAxis(toePitch, transform.right)
+            * Quaternion.LookRotation(transform.right, transform.forward * side);
+    }
+
+    void SwingArm(Transform arm, float degrees)
+    {
+        if (arm == null) return;
+        arm.localRotation = baseRot[arm];
+        arm.rotation = Quaternion.AngleAxis(degrees, transform.right) * arm.rotation;
+    }
 
     void LateUpdate()
     {
@@ -178,12 +222,16 @@ public class HumanoidProceduralAnim : MonoBehaviour
             return;
         }
 
-        bool moving = (mode == AnimMode.Walker && moveSpeed > 0.1f) || (mode == AnimMode.PlayerRunner && moveSpeed > 0.25f);
-
-        if (moving)
+        if (mode == AnimMode.Walker)
         {
-            float freq = mode == AnimMode.PlayerRunner ? Mathf.Clamp(moveSpeed * 0.72f, 6f, 15f) : Mathf.Clamp(moveSpeed * 2.4f, 5f, 9f);
-            float amp = mode == AnimMode.PlayerRunner ? Mathf.Clamp(moveSpeed * 2.2f, 22f, 52f) : 28f;
+            Walk(dt);
+            return;
+        }
+
+        if (mode == AnimMode.PlayerRunner && moveSpeed > .25f)
+        {
+            float freq = Mathf.Clamp(moveSpeed * 0.72f, 6f, 15f);
+            float amp = Mathf.Clamp(moveSpeed * 2.2f, 22f, 52f);
             phase += dt * freq;
 
             float s = Mathf.Sin(phase);
@@ -193,7 +241,7 @@ public class HumanoidProceduralAnim : MonoBehaviour
             PoseBone(rightCalf, Mathf.Max(0f, s) * amp * 0.75f, 0f, 0f);
             PoseBone(leftArm, -s * amp * 0.65f, 0f, 0f);
             PoseBone(rightArm, s * amp * 0.65f, 0f, 0f);
-            PoseBone(spine, mode == AnimMode.PlayerRunner ? 9f : 3f, s * 5f, 0f);
+            PoseBone(spine, 9f, s * 5f, 0f);
 
             if (visualRoot != null && visualRoot != transform)
                 visualRoot.localPosition = baseVisualLocalPos + Vector3.up * (Mathf.Abs(Mathf.Cos(phase)) * 0.035f);

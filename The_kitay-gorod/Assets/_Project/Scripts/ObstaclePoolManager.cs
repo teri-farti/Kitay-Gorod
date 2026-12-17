@@ -303,7 +303,9 @@ public class ObstaclePoolManager : MonoBehaviour
             Bounds bounds = ModelBounds(created);
             model.localScale *= Mathf.Min(1, 2.05f / Mathf.Min(bounds.size.x, bounds.size.z));
         }
-        float bottomOffset = created.transform.position.y - ModelBounds(created).min.y;
+        // Walkers place their feet relative to the prefab origin. Skinned bounds
+        // include padding for animation and do not describe the soles.
+        float bottomOffset = type == "person" ? 0f : created.transform.position.y - ModelBounds(created).min.y;
         if (type == "car" || type == "person")
         {
             // Moving hits use the planar distance test. Imported per-bone colliders
@@ -358,21 +360,6 @@ public class ObstaclePoolManager : MonoBehaviour
             spot.spotAngle = 48f;
             spot.intensity = 2.8f;
             spot.shadows = LightShadows.None;
-
-            GameObject bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(bulb.GetComponent<Collider>());
-            bulb.transform.SetParent(hl.transform, false);
-            bulb.transform.localScale = new Vector3(0.16f, 0.12f, 0.08f);
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            if (unlit == null) unlit = Shader.Find("Unlit/Color");
-            if (unlit != null) { Material m = new Material(unlit); m.color = new Color(1f, 0.98f, 0.85f); bulb.GetComponent<Renderer>().material = m; }
-
-            GameObject tail = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(tail.GetComponent<Collider>());
-            tail.transform.SetParent(carObj.transform, false);
-            tail.transform.localPosition = -worldFwd * halfLen + worldRight * (s * halfWid) + Vector3.up * lampY;
-            tail.transform.localScale = new Vector3(0.15f, 0.1f, 0.07f);
-            if (unlit != null) { Material rm = new Material(unlit); rm.color = new Color(1f, 0.12f, 0.1f); tail.GetComponent<Renderer>().material = rm; }
         }
     }
 

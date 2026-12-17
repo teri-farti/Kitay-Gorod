@@ -15,6 +15,9 @@ public class PlayerController : MonoBehaviour
     public bool ridingScooter = true;
     public float manualVisualYOffset = 0f;
     [SerializeField] Transform scooterVisual;
+    [SerializeField] Transform centerStand;
+    private float standAngle;
+    private float stoppedTime;
 
     [Header("Звук мотора скутера")]
     [Range(0f, 1f)] public float motorMasterVolume = 0.45f;
@@ -208,8 +211,21 @@ public class PlayerController : MonoBehaviour
         currentStamina = maxStamina;
         isExhausted = false;
         if (controller != null) controller.enabled = true;
+        standAngle = stoppedTime = 0f;
+        if (centerStand != null) centerStand.localRotation = Quaternion.identity;
         if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
     }
+
+    void UpdateStand(bool parked, float dt)
+    {
+        if (!ridingScooter || centerStand == null) return;
+        // Avoid deploying during a brief stop or a change of direction.
+        stoppedTime = parked ? stoppedTime + dt : 0f;
+        bool lower = parked && (standAngle == 0f || stoppedTime >= .2f);
+        standAngle = Mathf.MoveTowards(standAngle, lower ? 0f : 78f, (lower ? 260f : 520f) * dt);
+        centerStand.localRotation = Quaternion.AngleAxis(standAngle, Vector3.right);
+    }
+
     void Update()
     {
         if (Keyboard.current == null) return;
@@ -233,6 +249,7 @@ public class PlayerController : MonoBehaviour
         if (isFlying)
         {
             HandleDebugFly(deltaTime);
+            UpdateStand(false, deltaTime);
             if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
             UpdateMotorSound(deltaTime, false, false);
             return;
@@ -307,6 +324,7 @@ public class PlayerController : MonoBehaviour
             Vector3.up * verticalVelocity * deltaTime
         );
 
+        UpdateStand(controller.isGrounded && !hasThrottle && turnInput == 0f && Mathf.Abs(currentSpeed) < .05f, deltaTime);
         UpdateMotorSound(deltaTime, hasThrottle, isSprinting);
 
         if (humanAnim != null)

@@ -339,8 +339,20 @@ public static class DistrictPrefabBuilder
             district.footprints.FindAll(f => !f.road && !f.park).Count < 200)
             throw new Exception("Incomplete central district");
         var parcel = UnityEngine.Object.FindFirstObjectByType<GameManager>().playerOrderBox;
-        if (parcel.name != "DeliveryParcel" || parcel.transform.Find("Kraft") == null)
-            throw new Exception("Missing scooter parcel");
+        var scooter = GameObject.Find("Scooter Vespa").transform;
+        var rack = scooter.Find("RearRack");
+        if (rack == null || parcel.transform != rack.Find("DeliveryParcel"))
+            throw new Exception("Parcel must be attached to the scooter rack");
+        parcel.SetActive(true);
+        float bottom = parcel.transform.Find("Kraft").GetComponent<Renderer>().bounds.min.y;
+        float top = rack.Find("Carrier plate").GetComponent<Renderer>().bounds.max.y;
+        parcel.SetActive(false);
+        if (Mathf.Abs(bottom - top) > .001f)
+            throw new Exception("Parcel must rest on the carrier plate");
+        var stand = scooter.Find("CenterStand");
+        if (stand == null || Mathf.Abs(stand.GetComponent<Renderer>().bounds.min.y -
+            scooter.GetComponent<Renderer>().bounds.min.y) > .001f)
+            throw new Exception("Parked center stand must reach the ground");
         ValidateTraffic(district);
         Debug.Log($"DISTRICT VALIDATED: {district.roads.Count} roads, {district.footprints.Count} footprints, {district.traffic.Count} moving slots");
         // Validation modifies an in-memory scene only.
