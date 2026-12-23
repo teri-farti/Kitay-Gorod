@@ -185,7 +185,7 @@ public class MapTable3D : MonoBehaviour
             model.transform.localScale = new Vector3(footprint.size.x * cachedScale, footprint.size.z * cachedScale, footprint.road ? .008f : .035f);
             model.GetComponent<Renderer>().sharedMaterial = footprint.road ? cobbleMat : buildingWallMat;
             if (!string.IsNullOrEmpty(footprint.title))
-                CreateStreetLabel(footprint.title,
+                CreateStreetLabel(footprint.title == "Metro" ? UITheme.Tr("М Китай-город", "M Kitay-Gorod") : footprint.title,
                     model.transform.localPosition + new Vector3(0, .04f, -.06f), 0);
         }
         if (targetWorldPos.HasValue)
@@ -347,7 +347,7 @@ public class MapTable3D : MonoBehaviour
         titleObj.transform.SetParent(mapHolder.transform, false);
         titleObj.transform.localPosition = new Vector3(0f, full * 0.5f + 0.075f, -0.01f);
         TextMeshPro titleTmp = titleObj.AddComponent<TextMeshPro>();
-        titleTmp.text = UITheme.Tr("ПЛАНЪ КИТАЙ-ГОРОДА", "KITAY-GOROD PLAN");
+        titleTmp.text = UITheme.Tr("ПЛАН КИТАЙ-ГОРОДА", "KITAY-GOROD PLAN");
         titleTmp.fontSize = 0.52f;
         titleTmp.fontStyle = FontStyles.Bold;
         titleTmp.alignment = TextAlignmentOptions.Center;

@@ -26,8 +26,8 @@ public static class StreetSurfaceDepth
         {
             var surface = original;
             string name = surface.transform.name;
-            float step = name == "WideAsphaltBase" || name == "EndPlazaAsphalt" ? -Separation : Separation;
-            while (placed.Exists(other => Mathf.Abs(other.height - surface.height) < Separation * .75f && Overlaps(surface, other)))
+            float step = name == "WideAsphaltBase" || name == "EndPlazaAsphalt" ? -Separation : .006f;
+            while (placed.Exists(other => Mathf.Abs(other.height - surface.height) < Mathf.Abs(step) * .75f && Overlaps(surface, other)))
                 surface.height += step;
 
             if (surface.height != original.height)

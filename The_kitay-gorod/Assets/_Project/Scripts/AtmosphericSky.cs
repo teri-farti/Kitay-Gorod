@@ -52,7 +52,7 @@ public class AtmosphericSky : MonoBehaviour
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = fogDensity;
+            RenderSettings.fogDensity = Mathf.Max(fogDensity, .0076f);
         }
     }
     public void UpdateSkyForHour(float hour)

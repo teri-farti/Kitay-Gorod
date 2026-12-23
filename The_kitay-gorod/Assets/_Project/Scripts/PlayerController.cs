@@ -16,6 +16,8 @@ public class PlayerController : MonoBehaviour
     public float manualVisualYOffset = 0f;
     [SerializeField] Transform scooterVisual;
     [SerializeField] Transform centerStand;
+    VehicleWheels wheels;
+    ScooterControls controls;
     private float standAngle;
     private float stoppedTime;
 
@@ -76,6 +78,11 @@ public class PlayerController : MonoBehaviour
         baseStaminaDrainRate = staminaDrainRate;
 
         SnapPlayerGroundAndMesh();
+        if (ridingScooter && scooterVisual != null)
+        {
+            wheels = scooterVisual.gameObject.AddComponent<VehicleWheels>();
+            wheels.SetupScooter();
+        }
 
         initialSpawnPos = transform.position;
         initialSpawnRot = transform.rotation;
@@ -86,6 +93,11 @@ public class PlayerController : MonoBehaviour
         humanAnim.mode = ridingScooter
             ? HumanoidProceduralAnim.AnimMode.ScooterRider
             : HumanoidProceduralAnim.AnimMode.PlayerRunner;
+        if (wheels != null)
+        {
+            controls = scooterVisual.gameObject.AddComponent<ScooterControls>();
+            controls.Setup(humanAnim);
+        }
 
         SetupMotorAudio();
     }
@@ -201,6 +213,15 @@ public class PlayerController : MonoBehaviour
         currentStamina = maxStamina;
     }
 
+    public void MoveToStationDoor(Vector3 floor, float yaw)
+    {
+        controller.enabled = false;
+        float bottom = controller.center.y - controller.height * .5f;
+        transform.SetPositionAndRotation(floor + Vector3.up * (.05f - bottom), Quaternion.Euler(0, yaw, 0));
+        currentSpeed = prevSpeed = verticalVelocity = 0;
+        controller.enabled = true;
+    }
+
     public void TeleportToStart()
     {
         if (controller != null) controller.enabled = false;
@@ -232,6 +253,7 @@ public class PlayerController : MonoBehaviour
 
         if (gameManager != null && (gameManager.IsInMenu() || gameManager.IsDayEnded()))
         {
+            controls?.SetInput(false, false, Time.unscaledDeltaTime);
             if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
             UpdateMotorSound(Time.unscaledDeltaTime, false, false);
             return;
@@ -248,6 +270,7 @@ public class PlayerController : MonoBehaviour
 
         if (isFlying)
         {
+            controls?.SetInput(false, false, deltaTime);
             HandleDebugFly(deltaTime);
             UpdateStand(false, deltaTime);
             if (humanAnim != null) humanAnim.SetMoveSpeed(0f);
@@ -270,6 +293,7 @@ public class PlayerController : MonoBehaviour
         float forwardInput = 0f;
         if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) forwardInput += 1f;
         if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) forwardInput -= 1f;
+        controls?.SetInput(forwardInput > 0, forwardInput < 0, deltaTime);
 
         float turnInput = 0f;
         if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) turnInput -= 1f;
@@ -319,10 +343,12 @@ public class PlayerController : MonoBehaviour
         prevSpeed = Mathf.Abs(currentSpeed);
         currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedChange * deltaTime);
 
+        Vector3 before = transform.position;
         controller.Move(
             transform.forward * currentSpeed * deltaTime +
             Vector3.up * verticalVelocity * deltaTime
         );
+        if (wheels != null) wheels.Roll(Vector3.Dot(transform.position - before, transform.forward));
 
         UpdateStand(controller.isGrounded && !hasThrottle && turnInput == 0f && Mathf.Abs(currentSpeed) < .05f, deltaTime);
         UpdateMotorSound(deltaTime, hasThrottle, isSprinting);

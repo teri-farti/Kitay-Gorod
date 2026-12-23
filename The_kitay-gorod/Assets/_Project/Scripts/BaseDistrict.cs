@@ -62,6 +62,10 @@ public partial class BaseDistrict : MonoBehaviour
         foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
             if (t.name == "House" || t.name.StartsWith("House (")) houses.Add(t);
         houses.Sort((a, b) => { int x = a.position.x.CompareTo(b.position.x); return x != 0 ? x : a.position.z.CompareTo(b.position.z); });
+        var plan = JsonUtility.FromJson<Quarter>(Resources.Load<TextAsset>("District/Quarter").text);
+        var lots = OccupiedLots(plan);
+        var upright = new GameObject("Aligned houses").transform;
+        upright.SetParent(transform, true);
         int number = 1;
         var captured = new HashSet<Transform>();
         foreach (Transform house in houses)
@@ -74,6 +78,10 @@ public partial class BaseDistrict : MonoBehaviour
                 if (footprint != null)
                 {
                     if (part != footprint.transform) continue;
+                    AlignHouse(footprint, lots, upright);
+                    if (part.name == "Historic building 011")
+                        MetroStation.ReplaceSection(footprint);
+                    FitFacadeModules(part);
                     bounds = footprint.WorldBounds;
                 }
                 else if (part.TryGetComponent(out Renderer renderer)) bounds = renderer.bounds;
@@ -91,7 +99,11 @@ public partial class BaseDistrict : MonoBehaviour
             AddBuilding(spar, "SPAR");
             RegisterHouse(spar.WorldBounds, number++, spar.transform);
         }
-        BuildQuarter(ref number);
+        BuildQuarter(plan, ref number);
+        var station = gameObject.AddComponent<MetroStation>();
+        station.Build(manager);
+        footprints.Add(new Footprint { center = MetroStation.Entrance, rotation = MetroStation.Facing,
+            size = new Vector3(9, 4, 7), title = "Metro" });
         foreach (Road road in roads) AddTraffic(road);
         Physics.SyncTransforms();
     }

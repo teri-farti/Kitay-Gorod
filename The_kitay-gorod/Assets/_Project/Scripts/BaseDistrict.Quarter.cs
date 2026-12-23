@@ -20,9 +20,8 @@ public partial class BaseDistrict
         public Vector3[] trees, benches;
     }
 
-    void BuildQuarter(ref int number)
+    void BuildQuarter(Quarter plan, ref int number)
     {
-        var plan = JsonUtility.FromJson<Quarter>(Resources.Load<TextAsset>("District/Quarter").text);
         var root = new GameObject("Kitay-Gorod").transform;
         root.SetParent(transform, true);
         var styles = new[] { "OchreBlock", "BrickHouse", "CornerHouse", "CourtyardBlock" };
@@ -34,42 +33,38 @@ public partial class BaseDistrict
             var building = house.GetComponent<DistrictBuildingFootprint>();
             var size = building.LocalBounds.size;
             house.transform.localScale = new Vector3(lot.width / size.x, lot.height / size.y, lot.depth / size.z);
+            FitFacadeModules(house.transform);
             AddBuilding(building);
             RegisterHouse(building.WorldBounds, number++, house.transform);
         }
 
-        var grass = Resources.Load<Material>("District/ParkGreen");
+        paving = Surface("ParkPaving");
         var gravel = Resources.Load<Material>("District/Stone");
         foreach (var park in plan.parks)
         {
             var obj = new GameObject(park.name);
             obj.transform.SetParent(root, false);
             var mesh = CreateParkMesh(park);
-            obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            obj.AddComponent<MeshRenderer>().sharedMaterials = new[] { grass, gravel };
+            // The lawn triangles are a planting mask and map data only.
+            // Leave the original continuous Ground texture exposed in play.
+            var path = new Mesh { name = park.name + " paving" };
+            var vertices = mesh.vertices;
+            path.vertices = vertices;
+            path.uv = System.Array.ConvertAll(vertices,p => new Vector2(p.x,p.z)/2);
+            path.triangles = mesh.GetTriangles(1);
+            path.RecalculateNormals();
+            pavingMeshes.Add(path);
+            obj.AddComponent<MeshFilter>().sharedMesh = path;
+            obj.AddComponent<MeshRenderer>().sharedMaterial = paving;
             footprints.Add(new Footprint { center = mesh.bounds.center, size = mesh.bounds.size, parkMesh = mesh,
                 rotation = Quaternion.identity, park = true,
                 title = park.name == "Gorka" ? "Парк Горка" : park.name == "Ilyinsky" ? "Ильинский сквер" : null });
         }
 
-        var tree = Resources.Load<GameObject>("District/LindenTree");
-        var canopy = LindenCanopy();
-        foreach (Vector3 p in plan.trees)
-        {
-            var linden = Instantiate(tree, new Vector3(p.x, .18f, p.y), Quaternion.identity, root);
-            linden.transform.localScale = Vector3.one * p.z;
-            // Cylinder primitives have a native height of two units.
-            linden.transform.Find("Trunk").localScale = new Vector3(.46f, 2, .46f);
-            var crown = linden.transform.Find("Crown");
-            crown.localScale = Vector3.one;
-            crown.localRotation = Quaternion.Euler(0, p.x * 17, 0);
-            crown.GetComponent<MeshFilter>().sharedMesh = canopy;
-            crown.GetComponent<Renderer>().sharedMaterial = foliage[Mathf.Abs(Mathf.RoundToInt(p.y)) % foliage.Length];
-        }
+        var planting = gameObject.AddComponent<ParkVegetation>();
+        planting.Build(root, plan.trees, plan.benches, footprints);
         BuildRotunda(root, gravel);
-        var bench = Resources.Load<GameObject>("District/ParkBench");
-        foreach (Vector3 p in plan.benches)
-            Instantiate(bench, new Vector3(p.x, .18f, p.y), Quaternion.Euler(0, p.z, 0), root);
+        FurnishParks(root,plan.benches);
     }
 
     static Mesh CreateParkMesh(Park park)
@@ -97,51 +92,7 @@ public partial class BaseDistrict
         return mesh;
     }
 
-    Mesh canopyMesh;
-    Material[] foliage;
     Material copper;
-
-    Mesh LindenCanopy()
-    {
-        var green = Resources.Load<Material>("District/ParkGreen");
-        foliage = System.Array.ConvertAll(new[] { new Color(.26f,.41f,.14f), new Color(.12f,.31f,.16f),
-            new Color(.34f,.48f,.19f), new Color(.19f,.37f,.12f) },
-            color => new Material(green) { color = color, enableInstancing = true });
-        foreach (var leaf in foliage) leaf.SetFloat("_Smoothness", .04f);
-        var vertices = new System.Collections.Generic.List<Vector3>();
-        var random = new System.Random(101);
-        // Flat-shaded, irregular clusters share one mesh across the entire quarter.
-        void Cluster(Vector3 center, Vector3 size)
-        {
-            var rings = new Vector3[6, 9];
-            for (int i = 0; i <= 5; i++)
-            for (int j = 0; j < 9; j++)
-            {
-                float a = Mathf.PI * (i / 5f - .5f), b = j * Mathf.PI * 2 / 9 + i * .24f;
-                var dir = new Vector3(Mathf.Cos(b) * Mathf.Cos(a), Mathf.Sin(a), Mathf.Sin(b) * Mathf.Cos(a));
-                float scale = i == 0 || i == 5 ? 1 : .86f + (float)random.NextDouble() * .24f;
-                rings[i,j] = center + Vector3.Scale(size, dir) * scale;
-            }
-            for (int i = 0; i < 5; i++)
-            for (int j = 0; j < 9; j++)
-            {
-                int k = (j + 1) % 9;
-                if (i > 0) vertices.AddRange(new[] { rings[i,j], rings[i+1,j], rings[i,k] });
-                if (i < 4) vertices.AddRange(new[] { rings[i,k], rings[i+1,j], rings[i+1,k] });
-            }
-        }
-        Cluster(new Vector3(0,.82f,0), new Vector3(1.86f,2.4f,1.9f));
-        for (int i = 0; i < 5; i++)
-        {
-            float a = i * Mathf.PI * .4f;
-            Cluster(new Vector3(Mathf.Cos(a), -.52f + .27f * (i % 3), Mathf.Sin(a)), new Vector3(1.45f,1.9f,1.52f));
-        }
-        var indices = new int[vertices.Count];
-        for (int i = 0; i < indices.Length; i++) indices[i] = i;
-        canopyMesh = new Mesh { name = "Linden foliage", vertices = vertices.ToArray(), triangles = indices };
-        canopyMesh.RecalculateNormals();
-        return canopyMesh;
-    }
 
     void BuildRotunda(Transform root, Material stone)
     {
@@ -176,9 +127,12 @@ public partial class BaseDistrict
     {
         if (Application.isPlaying)
         {
-            Destroy(canopyMesh);
             Destroy(copper);
-            if (foliage != null) foreach (var mat in foliage) Destroy(mat);
+            Destroy(paving);
+            Destroy(oak);
+            Destroy(iron);
+            Destroy(benchMesh);
+            foreach (var mesh in pavingMeshes) Destroy(mesh);
         }
         foreach (var footprint in footprints)
             if (footprint.parkMesh != null)

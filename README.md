@@ -6,12 +6,44 @@
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
 
-**Kitay-Gorod Simulator** is a fast-paced 3D third-person courier delivery game set in a stylized version of Moscow's historic Kitay-Gorod district, developed using **Unity 6.3** and **Python 3.12**.  
-The project targets the Windows platform and is built around a hybrid client-server architecture that decouples 3D rendering and real-time gameplay from procedural district generation, traffic layout calculation, and dynamic bilingual NPC dialogue delivery.
+Ride a scooter through Moscow’s Kitay-Gorod district. Pick up a parcel at SPAR, follow the route through the side streets and reach the customer before the deadline. Deliveries pay for upgrades that carry over to the next shift.
 
----
+## Download v2.0.0 · Windows x64
 
-[Download v1.0.3 for Windows x64](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v1.0.3)
+[Self-extracting EXE](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.0.0/KitayGorod-2.0.0.exe) · [7z archive](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.0.0/KitayGorod-2.0.0.7z) · [Release notes](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v2.0.0)
+
+Choose either file. Extract it to a new folder and run `Windows-2.0.0/The kitay-gorod.exe`. Keep the extracted files together. The game starts its own local Python server. You can play without installing Unity or Python.
+
+**Как запустить** — скачайте EXE или 7z, распакуйте в новую папку и откройте `Windows-2.0.0/The kitay-gorod.exe`. При первом входе выберите язык и режим диалогов. «Да» включает оригинальные реплики с грубыми выражениями, «Нет» — школьную версию. Изменить выбор можно в главном меню или на паузе через **Esc**.
+
+## What's new in v2.0.0
+
+| Kitay-Gorod station | Gorka Park |
+| --- | --- |
+| ![The metro entrance and its red M](docs/v2/station.png) | ![Gorka Park with paved paths, oak benches and planted terraces](docs/v2/gorka.png) |
+| ![Granite kerbs, paving and the new road markings](docs/v2/street.png) | ![Glass exit doors on the platform](docs/v2/exit.png) |
+
+- **Navigation.** The bottom-right minimap shows the route and remaining distance to a customer. Between orders it guides you back to SPAR.
+- **Metro.** Look for the red M. Press **E** at the entrance to visit the platform and see the stationary Nomernoy train. The station has marble columns, a tiled floor and brass-framed glass doors. Press **E** at the exit to return to the street.
+- **Roads and camera.** Level road surfaces, fresh asphalt, lane markings and granite kerbs make the route easier to follow. The camera holds its distance during acceleration, smooths out bumps and adjusts its angle near walls.
+- **Streets and parks.** Walkways have paving, benches have oak slats and iron frames, and trees and shrubs fill open ground. Repeated facade sections keep windows in proportion on long buildings. Collision shapes follow individual walls and angled corners.
+- **Riding.** The rider rests both feet on the scooter deck, twists the throttle and squeezes the brake levers. The scooter has a low beam, and vehicle wheels rotate as they travel.
+- **Dialogue.** Choose original or school-friendly lines on first launch. Switch in the main menu or pause menu without restarting the shift. Both packs support Russian and English.
+- **Performance.** Distant buildings use simpler meshes. The game limits the drawing distance of lamps, plaques and grass, and loads nearby traffic in smaller groups.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| W / ↑ | Accelerate |
+| S / ↓ | Brake, then reverse |
+| A / D or ← / → | Steer |
+| Left Shift | Boost while riding |
+| Space | Jump |
+| Right mouse drag | Orbit the camera |
+| E | Interact with a character or use the metro entrance and exit |
+| Esc | Pause, change language or dialogue mode, adjust sound |
+| F11 | Switch between windowed and fullscreen |
 
 ## Changes in v1.0.3
 
@@ -89,7 +121,8 @@ The project separates visual presentation and physics from procedural world gene
 - **Python 3.12 + Flask 3.1 (Backend):** Acts as a local HTTP server (`app.py`, `generator.py`, `obstacles.py`, `dialogs.py`, `dialogs_school.py`) responsible for generating 14 radial street routes, real Kitay-Gorod street names and house numbers, delivery targets, spatial/trajectory data for static and moving obstacles, and bilingual NPC dialogue packs.
 - **Communication & Endpoints:**
   - `GET /generate` (optional `?mode=school|orig`): Queried by `RouteLoader` at startup to receive the complete **JSON** payload containing the initial order, 14 radial routes, obstacle/traffic slots, and full NPC dialogue packs.
-  - `GET /dialog?npc=<curator|bartender|client>&kind=<ask|busy|greet|talk>`: Queried dynamically during NPC interactions (`DialogDatabase.FetchRandomLine`) with automatic local fallback if offline.
+  - `GET /dialogs?mode=school|orig` returns the selected pack without generating new streets or changing orders.
+  - `GET /dialog?mode=school|orig&npc=<curator|bartender|client>&kind=<ask|busy|greet|talk>`: Queried dynamically during NPC interactions (`DialogDatabase.FetchRandomLine`) with automatic local fallback if offline.
   - `GET /new_order`: Generates a fresh randomized delivery address from the active district layout.
 - **Deployment:** For release builds, the Python backend is compiled into a single standalone executable via **PyInstaller** and runs automatically in the background upon launching the game.
 
@@ -99,7 +132,7 @@ The project separates visual presentation and physics from procedural world gene
 
 ```text
 ├── Backend (Python / Flask)
-│   ├── app.py              # Flask server & REST endpoints (/generate, /dialog, /new_order)
+│   ├── app.py              # Flask server & REST endpoints (/generate, /dialogs, /dialog, /new_order)
 │   ├── generator.py        # 14 radial spawn vectors & real Kitay-Gorod street/house generator
 │   ├── obstacles.py        # Generated street traffic lanes, pedestrian paths & static prop slots
 │   ├── dialogs.py          # Original bilingual NPC dialogue & bar menu pack
@@ -110,6 +143,10 @@ The project separates visual presentation and physics from procedural world gene
     ├── BaseDistrict.cs             # Captures authored roads/houses, places landmarks, registers base deliveries/traffic
     ├── GameManager.cs              # Shift clock, economy, upgrades, PlayerPrefs save/load & HUD/menus
     ├── PlayerController.cs         # Scooter movement, stamina, jumping, collisions & debug fly mode
+    ├── DistrictNavigator.cs        # Minimap, directions and remaining distance
+    ├── MetroStation.cs             # Street entrance, platform and Nomernoy train
+    ├── ParkVegetation.cs           # Trees, shrubs and grass
+    ├── ScooterControls.cs          # Headlamp, levers and glove animation
     ├── CameraFollow.cs             # Third-person orbit camera (RMB drag) with sphere-cast collision
     ├── ObstaclePoolManager.cs      # Distance-based object pooling, traffic simulation & 3D ambient audio
     ├── MapTable3D.cs               # Procedural 3D wall map with live player pin & delivery beacon
@@ -134,15 +171,15 @@ The project separates visual presentation and physics from procedural world gene
 ### Development Setup
 1. **Backend (Python):**
    - Navigate to the backend directory and install dependencies (`pip install flask`)
-   - *(Optional)* Toggle `USE_SCHOOL_DIALOGS` in `app.py` to switch between the school-friendly and original dialogue packs
+   - Select a dialogue pack in the game. The client sends `mode=school` or `mode=orig` with its dialogue requests.
    - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
 2. **Client (Unity):**
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
 
-### Release build (Windows, 1.0.3)
+### Release build (Windows, 2.0.0)
 
-The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-1.0.3.exe`. Run it to choose an extraction folder, then open `Windows-1.0.3/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
+The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-2.0.0.exe`. Run it to choose an extraction folder, then open `Windows-2.0.0/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
 To rebuild it on Windows:
 
@@ -150,19 +187,21 @@ To rebuild it on Windows:
 
    ```powershell
    Set-Location .\The_kitay-gorod_Python
+   py -3.12 -m venv venv
    .\venv\Scripts\python.exe -m pip install -r requirements.txt
    .\venv\Scripts\python.exe -m pip install pyinstaller
-   .\venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --noconsole --name KitayGorodBackend app.py
+   .\venv\Scripts\python.exe -m PyInstaller --noconfirm KitayGorodBackend.spec
    Copy-Item .\dist\KitayGorodBackend.exe ..\The_kitay-gorod\Assets\StreamingAssets\KitayGorodBackend.exe -Force
+   Set-Location ..
    ```
 
    The Unity player starts this backend automatically. The `StreamingAssets` copy is included in the player build.
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
    - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `1.0.3`.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `2.0.0`.
    - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
-   - Build to `The_kitay-gorod/Windows-1.0.3` (or use another folder and update `package_release.ps1` accordingly).
+   - Build to `The_kitay-gorod/Windows-2.0.0` (or use another folder and update `package_release.ps1` accordingly).
 
 3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
@@ -170,7 +209,7 @@ To rebuild it on Windows:
    .\The_kitay-gorod\package_release.ps1
    ```
 
-   The script creates `The_kitay-gorod/Build/Release/KitayGorod-1.0.3.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-2.0.0.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
@@ -184,7 +223,7 @@ Use **Kitay-Gorod → Rebuild district prefabs** to regenerate prefabs and mater
 
 The new buildings, park and shop are stylized game assets. Base house numbers are gameplay addresses, not a cadastral reconstruction of Moscow.
 
-Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/python.exe -m unittest discover -s tests -v`. These cover reduced car density, pedestrian retention, removal of radial shortcuts and the Unity JSON payload from `/generate`.
+Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/python.exe -m unittest discover -s tests -v`. These check both dialogue modes, offline pack consistency, reduced car density, pedestrian retention, removal of radial shortcuts and the Unity JSON payload from `/generate`.
 
 ---
 
@@ -211,9 +250,15 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ---
 
-## Roadmap — Release 1.0.3 (Complete)
+## Release history
 
-### Completed Core Systems
+### Release 2.0.0
+- [x] Add route guidance and an accessible metro platform
+- [x] Update parks, facade geometry, address signs and collision shapes
+- [x] Animate the scooter controls and vehicle wheels
+- [x] Save the player’s choice of dialogue pack independently of shift progress
+
+### Core systems
 - [x] Client-server communication architecture (Unity `UnityWebRequest` + Flask JSON API)
 - [x] Procedural generation of 14 Kitay-Gorod radial routes, streets, and house addresses (`generator.py`)
 - [x] Dynamic bilingual NPC dialogue API (`/dialog`) with dual dialogue packs (`dialogs.py` & `dialogs_school.py`) and offline fallback
@@ -233,9 +278,9 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Project Status
 
-![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%201.0.3-brightgreen?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%202.0.0-brightgreen?style=flat)
 
-Release 1.0.3 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
+Release 2.0.0 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 

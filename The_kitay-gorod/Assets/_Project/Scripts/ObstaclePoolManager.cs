@@ -54,14 +54,17 @@ public class ObstaclePoolManager : MonoBehaviour
         public int variantIndex;
         public float autoGroundY;
         public HumanoidProceduralAnim humanAnim;
+        public VehicleWheels wheels;
     }
 
     private ObstacleSlotData[] allSlots;
     private TrafficNetwork network;
+    public TrafficNetwork Network => network;
     private TrafficNetwork.Traveller[] travellers;
     private readonly RaycastHit[] surfaceHits = new RaycastHit[16];
     private float[] cachedSurfaceY;
     private bool[] surfaceResolved;
+    private Vector2[] surfaceSamples;
 
     private readonly Dictionary<int, PooledEntry> activeObstacles = new Dictionary<int, PooledEntry>();
     private readonly Dictionary<string, List<PooledEntry>> pools = new Dictionary<string, List<PooledEntry>>();
@@ -102,6 +105,7 @@ public class ObstaclePoolManager : MonoBehaviour
         Array.Resize(ref travellers, count);
         Array.Resize(ref cachedSurfaceY, count);
         Array.Resize(ref surfaceResolved, count);
+        Array.Resize(ref surfaceSamples, count);
         slots.CopyTo(allSlots, first);
         for (int i = first; i < count; i++)
         {
@@ -139,6 +143,7 @@ public class ObstaclePoolManager : MonoBehaviour
             if (activeObstacles.TryGetValue(i, out PooledEntry entry) && entry != null && entry.obj != null)
             {
                 ApplySlotTransform(i, slot, entry);
+                if (entry.wheels != null) entry.wheels.Roll(currentSpd * dt);
                 if (entry.humanAnim != null)
                     entry.humanAnim.SetMoveSpeed(currentSpd);
             }
@@ -149,8 +154,10 @@ public class ObstaclePoolManager : MonoBehaviour
     {
         if (!snapToSurfaceRaycast) return slot.y;
 
-        if (!surfaceResolved[slotIdx] || slot.speed > 0.01f)
+        Vector2 point = new(slot.x,slot.z);
+        if (!surfaceResolved[slotIdx] || (point-surfaceSamples[slotIdx]).sqrMagnitude > .45f*.45f)
         {
+            surfaceSamples[slotIdx] = point;
             surfaceResolved[slotIdx] = false;
             Vector3 rayStart = new Vector3(slot.x, slot.y + 1.1f, slot.z);
             int count = Physics.RaycastNonAlloc(rayStart, Vector3.down, surfaceHits, 2f,
@@ -211,20 +218,15 @@ public class ObstaclePoolManager : MonoBehaviour
         Vector3 pPos = player.position;
         float spawnSq = spawnRadius * spawnRadius;
         float despawnSq = despawnRadius * despawnRadius;
-        // Preload moving traffic in the opaque part of the city fog. Include camera
-        // offset, headlight range and travel between pool updates.
-        Camera cam = Camera.main;
-        float range = cam != null ? cam.farClipPlane * Mathf.Sqrt(1 + Mathf.Pow(Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * .5f) * cam.aspect, 2)) : 1000;
-        if (RenderSettings.fog && RenderSettings.fogMode == FogMode.ExponentialSquared && RenderSettings.fogDensity > 0)
-            range = Mathf.Min(range, 2.5f / RenderSettings.fogDensity);
-        float preload = Mathf.Max(spawnRadius, range + 40);
-        float release = Mathf.Max(despawnRadius, preload + 45);
+        // Simulate every lane, but only animate nearby skeletons and vehicles.
+        float Range(ObstacleSlotData slot) => slot.type == "car" ? 205f : 132f;
 
         List<int> toRemove = null;
         foreach (var kvp in activeObstacles)
         {
             ObstacleSlotData slot = allSlots[kvp.Key];
             float dx = slot.x - pPos.x; float dz = slot.z - pPos.z;
+            float release = Mathf.Max(despawnRadius, Range(slot)+18);
             if ((dx * dx + dz * dz) > (slot.speed > .01f ? release * release : despawnSq))
             {
                 if (toRemove == null) toRemove = new List<int>();
@@ -247,6 +249,7 @@ public class ObstaclePoolManager : MonoBehaviour
             if (activeObstacles.ContainsKey(i)) continue;
             ObstacleSlotData slot = allSlots[i];
             float dx = slot.x - pPos.x; float dz = slot.z - pPos.z;
+            float preload = Mathf.Max(spawnRadius, Range(slot));
             if ((dx * dx + dz * dz) <= (slot.speed > .01f ? preload * preload : spawnSq))
             {
                 PooledEntry entry = GetFromPool(slot.type, i);
@@ -316,9 +319,12 @@ public class ObstaclePoolManager : MonoBehaviour
         }
 
         HumanoidProceduralAnim hAnim = null;
+        VehicleWheels wheels = null;
         if (type == "car")
         {
             if (enableCarHeadlights) AttachCarHeadlights(created, variant);
+            wheels = created.AddComponent<VehicleWheels>();
+            wheels.SetupCar(GetRotationOffset(type, variant));
             if (enableAmbient3DSounds && sharedEngineHumClip != null)
                 AttachLooping3DSound(created, sharedEngineHumClip, 0.28f, 18f, 0.9f + (seedIndex % 5) * 0.05f);
         }
@@ -331,7 +337,7 @@ public class ObstaclePoolManager : MonoBehaviour
                 AttachLooping3DSound(created, sharedCrowdMurmurClip, 0.16f, 10f, 0.92f + (seedIndex % 4) * 0.05f);
         }
 
-        return new PooledEntry { obj = created, variantIndex = variant, autoGroundY = bottomOffset, humanAnim = hAnim };
+        return new PooledEntry { obj = created, variantIndex = variant, autoGroundY = bottomOffset, humanAnim = hAnim, wheels = wheels };
     }
 
     void AttachCarHeadlights(GameObject carObj, int variantIndex)

@@ -73,21 +73,54 @@ public class ServerDialogResponse
 }
 public static class DialogDatabase
 {
-    public static AllDialogsPack Current { get; private set; }
+    const string Preference = "CourierSettings_OriginalDialogs";
+    public static bool HasChoice { get; private set; }
+    public static bool Original { get; private set; }
+    public static string Mode => Original ? "orig" : "school";
+    static AllDialogsPack originalPack, schoolPack;
+    public static AllDialogsPack Current => Original ? originalPack : schoolPack;
     public static string ServerBaseUrl = "http://127.0.0.1:5000";
 
-    public static void SetPack(AllDialogsPack pack)
+    public static void Initialize()
     {
-        if (pack != null) Current = pack;
+        HasChoice = PlayerPrefs.HasKey(Preference);
+        Original = PlayerPrefs.GetInt(Preference,0) == 1;
+        // A server can be unavailable or still running the older /dialog API.
+        originalPack = JsonUtility.FromJson<AllDialogsPack>(Resources.Load<TextAsset>("Dialogs_orig").text);
+        schoolPack = JsonUtility.FromJson<AllDialogsPack>(Resources.Load<TextAsset>("Dialogs_school").text);
+    }
+
+    public static void SetPack(string mode, AllDialogsPack pack)
+    {
+        if (pack?.curator == null || pack.bartender == null || pack.client == null) return;
+        if (mode == "orig") originalPack = pack;
+        if (mode == "school") schoolPack = pack;
+    }
+
+    public static IEnumerator Choose(bool original)
+    {
+        Original = original;
+        HasChoice = true;
+        PlayerPrefs.SetInt(Preference,original ? 1 : 0);
+        PlayerPrefs.Save();
+        string mode = Mode;
+        using var request = UnityWebRequest.Get($"{ServerBaseUrl}/dialogs?mode={mode}");
+        request.timeout = 3;
+        yield return request.SendWebRequest();
+        if (request.result == UnityWebRequest.Result.Success)
+            SetPack(mode,JsonUtility.FromJson<AllDialogsPack>(request.downloadHandler.text));
     }
 
     public static IEnumerator FetchRandomLine(string npc, string kind, Action<string, string> onResult)
     {
-        string url = $"{ServerBaseUrl}/dialog?npc={UnityWebRequest.EscapeURL(npc)}&kind={UnityWebRequest.EscapeURL(kind)}";
+        string mode = Mode;
+        onResult?.Invoke("...", "...");
+        string url = $"{ServerBaseUrl}/dialog?mode={mode}&npc={UnityWebRequest.EscapeURL(npc)}&kind={UnityWebRequest.EscapeURL(kind)}";
         using (UnityWebRequest req = UnityWebRequest.Get(url))
         {
             req.timeout = 2;
             yield return req.SendWebRequest();
+            if (Mode != mode) yield break;
 
             if (req.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(req.downloadHandler.text))
             {

@@ -2,10 +2,10 @@ param([string]$BuildRoot = $PSScriptRoot)
 
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
-$build = Join-Path $BuildRoot 'Windows-1.0.3'
+$build = Join-Path $BuildRoot 'Windows-2.0.0'
 $release = Join-Path $project 'Build\Release'
-$archive = Join-Path $release 'KitayGorod-1.0.3.7z'
-$output = Join-Path $release 'KitayGorod-1.0.3.exe'
+$archive = Join-Path $release 'KitayGorod-2.0.0.7z'
+$output = Join-Path $release 'KitayGorod-2.0.0.exe'
 
 $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
 if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
@@ -19,7 +19,7 @@ Remove-Item -LiteralPath $archive, $output -Force -ErrorAction SilentlyContinue
 
 Push-Location $BuildRoot
 try {
-    & $sevenZip a -t7z -mx=3 $archive 'Windows-1.0.3' '-xr!The kitay-gorod_BurstDebugInformation_DoNotShip'
+    & $sevenZip a -t7z -mx=3 $archive 'Windows-2.0.0' '-xr!The kitay-gorod_BurstDebugInformation_DoNotShip'
     if ($LASTEXITCODE -ne 0) { throw "7-Zip archive creation failed: $LASTEXITCODE" }
 } finally { Pop-Location }
 

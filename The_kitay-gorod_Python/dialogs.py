@@ -7,21 +7,21 @@ def get_dialogs():
             "hintEn": "Press [E] : talk to Curator",
             "askRu": [
                 "Ну чё встал как памятник? Затягивай ремни. Есть коробка до адреса: {0}. Хватаешь или дальше ворон считать будешь?",
-                "Фух... *выдыхает дым* Слышь, курьер, руль в руки. Ждут посылку на {0}. Потащишь?",
+                "Фух... слышь, курьер, руль в руки. Ждут посылку на {0}. Потащишь?",
                 "Опять без дела шатаешься? Тут клиент с {0} уже телефон оборвал. Берёшь заказ?"
             ],
             "askEn": [
                 "Why standing like a statue? Strap in. Got a box heading to {0}. Taking it or counting crows?",
-                "Phew... *exhales smoke* Listen up, courier, grab the handlebars. Parcel waiting for {0}. You in?",
+                "Phew... Listen up, courier, grab the handlebars. Parcel waiting for {0}. You in?",
                 "Slacking off again? The client at {0} won't stop calling. Taking the order?"
             ],
             "busyRu": [
                 "Ты чё, издеваешься?! У тебя коробка на багажнике! Езжай давай, пока я тебе штраф за простой не влепил!",
-                "*Стряхивает пепел* Глаза разуй, у тебя заказ висит! Сначала этот сдай, потом за добавкой приходи."
+                "Глаза разуй, у тебя заказ висит! Сначала этот сдай, потом за добавкой приходи."
             ],
             "busyEn": [
                 "Are you kidding me?! You already have a box on your rack! Ride out before I fine you for idling!",
-                "*Flicks ash* Open your eyes, you have an active order! Deliver that one first, then come back."
+                "Open your eyes, you have an active order! Deliver that one first, then come back."
             ],
             "takeBtnRu": "ВЗЯТЬ КОРОБКУ И ЕХАТЬ",
             "takeBtnEn": "TAKE PARCEL & RIDE",
@@ -92,14 +92,14 @@ def get_dialogs():
                 },
                 {
                     "id": 2, "price": 250,
-                    "nameRu": "ВИСКИ", "nameEn": "WHISKEY",
+                    "nameRu": "ВИСКИ С КОЛОЙ", "nameEn": "WHISKEY WITH COLA",
                     "descRu": "+2.5 к скорости езды", "descEn": "+2.5 Riding Speed",
                     "okRu": "Для храбрости и разгона. Смотри не снеси фонарный столб!",
                     "okEn": "For courage and top speed. Try not to knock over a lamppost!"
                 },
                 {
                     "id": 3, "price": 350,
-                    "nameRu": "ЕГЕРМЕЙСТЕР", "nameEn": "JAGERMEISTER",
+                    "nameRu": "ОРАНЖЕВЫЙ ЕГЕРМЕЙСТЕР", "nameEn": "ORAGNE JAGERMEISTER",
                     "descRu": "-20% расхода сил и +1.2 к скорости", "descEn": "-20% Stamina Drain & +1.2 Speed",
                     "okRu": "Настоящий эликсир на травах! Теперь ты вообще не устаёшь.",
                     "okEn": "Authentic herbal elixir! You won't get tired at all now."

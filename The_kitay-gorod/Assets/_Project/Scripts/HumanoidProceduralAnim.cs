@@ -123,8 +123,18 @@ public class HumanoidProceduralAnim : MonoBehaviour
             if (leftHand != null && leftGrip != null) leftHand.rotation = leftGrip.rotation;
             if (rightHand != null && rightGrip != null) rightHand.rotation = rightGrip.rotation;
         }
-        Reach(leftThigh, leftCalf, leftFoot, leftFootrest, transform.forward);
-        Reach(rightThigh, rightCalf, rightFoot, rightFootrest, transform.forward);
+        SeatLeg(leftThigh, leftCalf, leftFoot, leftFootrest, -1);
+        SeatLeg(rightThigh, rightCalf, rightFoot, rightFootrest, 1);
+    }
+
+    void SeatLeg(Transform thigh, Transform calf, Transform foot, Transform rest, float side)
+    {
+        if (!rest || !thigh || !calf || !foot) return;
+        // The markers sit 31 mm above the deck. The ankle is 85 mm above
+        // the sole. Give the knees clearance around the centre of the scooter.
+        Vector3 ankle = rest.TransformPoint(side*.025f,.054f,-.012f);
+        Reach(thigh, calf, foot, ankle, rest.forward + rest.right*(side*.16f), rest.rotation);
+        foot.rotation = rest.rotation * Quaternion.Euler(0,side*4,0);
     }
 
     void Reach(Transform upper, Transform lower, Transform tip, Transform target, Vector3 bend)
@@ -132,11 +142,21 @@ public class HumanoidProceduralAnim : MonoBehaviour
         if (target != null) Reach(upper, lower, tip, target.position, bend);
     }
 
-    void Reach(Transform upper, Transform lower, Transform tip, Vector3 target, Vector3 bend)
+    void Reach(Transform upper, Transform lower, Transform tip, Vector3 target, Vector3 bend, Quaternion? neutral = null)
     {
         if (upper == null || lower == null || tip == null) return;
-        upper.localRotation = baseRot[upper];
-        lower.localRotation = baseRot[lower];
+        if (neutral.HasValue)
+        {
+            // CourierMesh has parallel bone axes at bind time. Starting from
+            // the authored seat pose would retain its mirrored shin twist.
+            upper.rotation = neutral.Value;
+            lower.rotation = neutral.Value;
+        }
+        else
+        {
+            upper.localRotation = baseRot[upper];
+            lower.localRotation = baseRot[lower];
+        }
         float a = Vector3.Distance(upper.position, lower.position);
         float b = Vector3.Distance(lower.position, tip.position);
         Vector3 offset = target - upper.position;
@@ -147,6 +167,7 @@ public class HumanoidProceduralAnim : MonoBehaviour
         float height = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
         Vector3 elbow = direction * along + Vector3.ProjectOnPlane(bend, direction).normalized * height;
         AimBone(upper, lower, elbow);
+        if (neutral.HasValue) lower.rotation = neutral.Value;
         AimBone(lower, tip, upper.position + direction * distance - lower.position);
     }
 
@@ -214,10 +235,6 @@ public class HumanoidProceduralAnim : MonoBehaviour
 
             PoseBone(spine, leanForward + roadVib * 0.4f, smoothTurn * 6f, leanSide);
             PoseBone(head, -leanForward * 0.4f, smoothTurn * 14f, -leanSide * 0.3f);
-            PoseBone(leftThigh, -8f, 0f, 0f);
-            PoseBone(rightThigh, 6f, 0f, 0f);
-            PoseBone(leftCalf, 12f, 0f, 0f);
-            PoseBone(rightCalf, 8f, 0f, 0f);
             ApplyScooterPose();
             return;
         }

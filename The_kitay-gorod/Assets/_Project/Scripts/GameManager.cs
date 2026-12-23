@@ -94,6 +94,7 @@ public class GameManager : MonoBehaviour
     private SpawnedAddressPoint pendingTargetBlock;
     void Awake()
     {
+        DialogDatabase.Initialize();
         // The map and plaques can be built before GameManager.Start.
         UITheme.IsEnglish = PlayerPrefs.GetInt(SAVE_LANG_EN, 1) == 1;
     }
@@ -364,6 +365,8 @@ public class GameManager : MonoBehaviour
 
     public bool HasActiveOrder() => hasActiveOrder;
     public bool IsDayEnded() => dayEnded;
+    public Transform NavigationTarget => hasActiveOrder && deliveryPointObject != null
+        ? deliveryPointObject.transform : null;
     public bool IsInMenu() => inStartMenu || isPaused;
     public float GetDeadlineHour() => deadlineHour;
 
@@ -621,7 +624,7 @@ public class GameManager : MonoBehaviour
         UITheme.FillRect(new Rect(0f, 0f, UITheme.Width, UITheme.Height), new Color(0.03f, 0.03f, 0.04f, 0.78f));
 
         float w = 480f;
-        float h = 418f;
+        float h = 466f;
         Rect box = new Rect((UITheme.Width - w) * 0.5f, (UITheme.Height - h) * 0.5f, w, h);
         UITheme.DrawPanel(box, UITheme.Tr("ПАУЗА И НАСТРОЙКИ [ESC]", "PAUSE & SETTINGS [ESC]"), UITheme.AccentGold);
 
@@ -656,11 +659,12 @@ public class GameManager : MonoBehaviour
 
         DisplayMode.DrawButton(new Rect(box.x + 28f, box.y + 242f, w - 56f, 38f));
 
-        if (UITheme.PrimaryButton(new Rect(box.x + 28f, box.y + 296f, w - 56f, 42f),
+        DrawDialogueButton(new Rect(box.x + 28f, box.y + 290f, w - 56f, 38f));
+        if (UITheme.PrimaryButton(new Rect(box.x + 28f, box.y + 344f, w - 56f, 42f),
             UITheme.Tr("ВЕРНУТЬСЯ В ИГРУ [ESC]", "RESUME SHIFT [ESC]"), UITheme.AccentGreen))
             TogglePauseMenu();
 
-        if (UITheme.SecondaryButton(new Rect(box.x + 28f, box.y + 350f, 204f, 38f),
+        if (UITheme.SecondaryButton(new Rect(box.x + 28f, box.y + 398f, 204f, 38f),
             UITheme.Tr("В главное меню", "Main Menu")))
         {
             SaveProgress();
@@ -669,17 +673,46 @@ public class GameManager : MonoBehaviour
             Time.timeScale = 0f;
         }
 
-        if (UITheme.PrimaryButton(new Rect(box.x + 248f, box.y + 350f, 204f, 38f),
+        if (UITheme.PrimaryButton(new Rect(box.x + 248f, box.y + 398f, 204f, 38f),
             UITheme.Tr("ВЫЙТИ ИЗ ИГРЫ", "QUIT GAME"), UITheme.AccentRed))
             QuitGame();
+    }
+
+    void DrawDialogueButton(Rect rect)
+    {
+        string label = DialogDatabase.Original
+            ? UITheme.Tr("Диалоги  •  Оригинальные", "Dialogue  •  Original")
+            : UITheme.Tr("Диалоги  •  Школьные", "Dialogue  •  School-friendly");
+        if (UITheme.SecondaryButton(rect,label))
+            StartCoroutine(DialogDatabase.Choose(!DialogDatabase.Original));
+    }
+
+    void DrawDialogueChoice()
+    {
+        Rect panel = new Rect((UITheme.Width-560)*.5f,(UITheme.Height-252)*.5f,560,252);
+        UITheme.DrawPanel(panel,UITheme.Tr("РЕЖИМ ДИАЛОГОВ","DIALOGUE SETTINGS"),UITheme.AccentGold);
+        if (UITheme.SecondaryButton(new Rect(panel.xMax-90,panel.y+6,76,26),UITheme.IsEnglish ? "RU" : "EN"))
+            SetLanguage(!UITheme.IsEnglish);
+        UITheme.LabelSub(new Rect(panel.x+24,panel.y+58,512,26),
+            UITheme.Tr("Хочешь видеть нежелательный контент?", "Do you want to see mature content?"),UITheme.AccentGold);
+        UITheme.LabelBody(new Rect(panel.x+24,panel.y+92,512,80),
+            UITheme.Tr("В оригинальных диалогах есть грубые выражения. В школьной версии реплики смягчены. Режим можно изменить в главном меню или на паузе.",
+                       "Original dialogue includes strong language. The school-friendly version uses milder wording. You can switch in the main menu or while paused."));
+        if (UITheme.PrimaryButton(new Rect(panel.x+24,panel.y+184,248,44),
+            UITheme.Tr("Нет, школьные","No, school-friendly"),UITheme.AccentGreen))
+            StartCoroutine(DialogDatabase.Choose(false));
+        if (UITheme.SecondaryButton(new Rect(panel.x+288,panel.y+184,248,44),
+            UITheme.Tr("Да, оригинальные","Yes, original")))
+            StartCoroutine(DialogDatabase.Choose(true));
     }
 
     void DrawStartMenuGUI()
     {
         UITheme.FillRect(new Rect(0f, 0f, UITheme.Width, UITheme.Height), new Color(0.03f, 0.04f, 0.07f, 0.72f));
 
+        if (!DialogDatabase.HasChoice) { DrawDialogueChoice(); return; }
         float w = 500f;
-        float h = 385f;
+        float h = 424f;
         Rect box = new Rect((UITheme.Width - w) * 0.5f, (UITheme.Height - h) * 0.5f, w, h);
         UITheme.DrawPanel(box, UITheme.Tr("КИТАЙ-ГОРОД", "KITAY-GOROD"), UITheme.AccentGold);
 
@@ -724,7 +757,8 @@ public class GameManager : MonoBehaviour
             UITheme.Tr("НАЧАТЬ ПЕРВУЮ СМЕНУ", "START FIRST SHIFT"), UITheme.AccentGold))
                 StartNewGame();
         }
-        if (UITheme.SecondaryButton(new Rect(box.x + 140f, box.y + 314f, w - 280f, 36f),
+        DrawDialogueButton(new Rect(box.x + 40f, box.y + 304f, w - 80f, 36f));
+        if (UITheme.SecondaryButton(new Rect(box.x + 140f, box.y + 358f, w - 280f, 36f),
         UITheme.Tr("ВЫХОД ИЗ ИГРЫ", "QUIT GAME")))
             QuitGame();
     }

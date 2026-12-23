@@ -79,6 +79,12 @@ def get_new_order():
     })
 
 
+@app.route("/dialogs", methods=["GET"])
+def dialogue_pack():
+    # Changing the dialogue setting must leave routes and orders intact.
+    return jsonify(get_active_pack(request.args.get("mode", "school")))
+
+
 @app.route("/dialog", methods=["GET"])
 def random_dialog():
     npc = request.args.get("npc", "curator").lower()

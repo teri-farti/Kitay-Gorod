@@ -8,6 +8,9 @@ public sealed class TrafficNetwork
     {
         public Vector2 position;
         public readonly List<Node> neighbours = new List<Node>();
+        public Node next;
+        public float cost;
+        public bool visited;
     }
 
     readonly List<Node> nodes = new List<Node>();
@@ -98,6 +101,66 @@ public sealed class TrafficNetwork
             }
             if (previous != null) Link(previous, Junction(last + direction * 24, 10));
         }
+    }
+
+    // Project onto segments, so a delivery halfway down a long street never
+    // requires driving all the way to its end and back.
+    (Node a, Node b, Vector2 point) ClosestEdge(Vector2 p)
+    {
+        (Node, Node, Vector2) best = default;
+        float distance = float.PositiveInfinity;
+        foreach (var a in nodes)
+        foreach (var b in a.neighbours)
+        {
+            Vector2 v = b.position - a.position;
+            Vector2 q = a.position + v * Mathf.Clamp01(Vector2.Dot(p - a.position, v) / v.sqrMagnitude);
+            float d = (p - q).sqrMagnitude;
+            if (d >= distance) continue;
+            distance = d;
+            best = (a, b, q);
+        }
+        return best;
+    }
+
+    public void Directions(Vector2 start, Vector2 destination, List<Vector2> path)
+    {
+        path.Clear();
+        var src = ClosestEdge(start);
+        var dst = ClosestEdge(destination);
+        if (src.a == null || dst.a == null) return;
+        path.Add(start);
+        path.Add(src.point);
+        if (!(src.a == dst.a && src.b == dst.b || src.a == dst.b && src.b == dst.a))
+        {
+            // Reverse Dijkstra on the small junction graph.
+            foreach (var n in nodes)
+            {
+                n.visited = false;
+                n.next = null;
+                n.cost = n == dst.a || n == dst.b ? Vector2.Distance(n.position, dst.point) : float.PositiveInfinity;
+            }
+            while (true)
+            {
+                Node current = null;
+                foreach (var n in nodes)
+                    if (!n.visited && n.cost < (current?.cost ?? float.PositiveInfinity)) current = n;
+                if (current == null) break;
+                current.visited = true;
+                foreach (var n in current.neighbours)
+                {
+                    float cost = current.cost + Vector2.Distance(current.position, n.position);
+                    if (cost >= n.cost) continue;
+                    n.cost = cost;
+                    n.next = current;
+                }
+            }
+            if (float.IsInfinity(src.a.cost)) { path.Clear(); return; }
+            float Cost(Node n) => n.cost + Vector2.Distance(n.position, src.point);
+            for (var n = Cost(src.a) < Cost(src.b) ? src.a : src.b; n != null; n = n.next)
+                path.Add(n.position);
+        }
+        path.Add(dst.point);
+        path.Add(destination);
     }
 
     public sealed class Traveller
