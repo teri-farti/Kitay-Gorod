@@ -6,17 +6,30 @@
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
 
-Ride a scooter through Moscow’s Kitay-Gorod district. Pick up a parcel at SPAR, follow the route through the side streets and reach the customer before the deadline. Deliveries pay for upgrades that carry over to the next shift.
+**Проект полностью готов.** Версия 2.1 доступна для Windows 10 и 11. Unity и Python отдельно устанавливать не нужно.
 
-## Download v2.0.0 · Windows x64
+**Project complete.** Ride a scooter through Moscow’s Kitay-Gorod district. Pick up a parcel at SPAR, follow the route through the side streets and reach the customer before the deadline. Deliveries pay for upgrades that carry over to the next shift.
 
-[Self-extracting EXE](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.0.0/KitayGorod-2.0.0.exe) · [7z archive](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.0.0/KitayGorod-2.0.0.7z) · [Release notes](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v2.0.0)
+## Download v2.1.0 · Windows x64
 
-Choose either file. Extract it to a new folder and run `Windows-2.0.0/The kitay-gorod.exe`. Keep the extracted files together. The game starts its own local Python server. You can play without installing Unity or Python.
+[Self-extracting EXE](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.1.0/KitayGorod-2.1.0.exe) · [7z archive](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.1.0/KitayGorod-2.1.0.7z) · [Release notes](https://github.com/teri-farti/Kitay-Gorod/releases/tag/v2.1.0)
 
-**Как запустить** — скачайте EXE или 7z, распакуйте в новую папку и откройте `Windows-2.0.0/The kitay-gorod.exe`. При первом входе выберите язык и режим диалогов. «Да» включает оригинальные реплики с грубыми выражениями, «Нет» — школьную версию. Изменить выбор можно в главном меню или на паузе через **Esc**.
+Choose either file. Extract it to a new folder and run `Windows-2.1.0/The kitay-gorod.exe`. Keep the extracted files together. The game starts its own local Python server. You can play without installing Unity or Python.
 
-## What's new in v2.0.0
+**Как запустить** — скачайте EXE или 7z, распакуйте в новую папку и откройте `Windows-2.1.0/The kitay-gorod.exe`. При первом входе выберите язык и режим диалогов. «Да» включает оригинальные реплики с грубыми выражениями, «Нет» — школьную версию. Изменить выбор можно в главном меню или на паузе через **Esc**.
+
+## What's new in v2.1.0
+
+| SPAR storefront | Kitay-Gorod metro | Gorka Park |
+| --- | --- | --- |
+| ![SPAR windows and entrance](docs/v2.1/shop.png) | ![Metro entrance and stairs](docs/v2.1/station.png) | ![Trees, paths and benches around the courtyard](docs/v2.1/park.png) |
+
+- **A city ready at launch.** MainStreet now stores the roads, pavements, lamps, SPAR, metro, parks, grass, shrubs, trees, benches and Ziga courtyard. All are visible in Unity before you press Play.
+- **Different routes each shift.** The game selects sections of 14 saved streets, moves their end blocks and updates address plaques to match the delivery data.
+- **Traffic and collisions.** Cars slow down earlier at crossings. Pedestrians react to scooter impacts and buildings limit how far they can be pushed.
+- **Street details.** SPAR has transparent windows and tiled walls. The metro entrance, kerbs, junctions and lamp placement have been updated.
+
+## Changes in v2.0.0
 
 | Kitay-Gorod station | Gorka Park |
 | --- | --- |
@@ -77,7 +90,7 @@ Choose either file. Extract it to a new folder and run `Windows-2.0.0/The kitay-
 The goal of this project is to explore and implement:
 
 - Decoupled client-server architecture for single-player games (Unity + local Python backend)
-- Procedural radial street, address, and district generation inspired by real Kitay-Gorod streets
+- Variable delivery routes and addresses on 14 saved streets inspired by Kitay-Gorod
 - Dynamic object-pooled obstacle, pedestrian, and vehicle traffic systems around the player
 - Server-driven bilingual dialogue packs and live randomized dialogue lines over local HTTP
 - Packaging a Python backend into a standalone executable integrated with a Unity build
@@ -139,7 +152,7 @@ The project separates visual presentation and physics from procedural world gene
 │   └── dialogs_school.py   # School-friendly bilingual NPC dialogue & cafe menu pack
 │
 └── Client (Unity 6.3 / C#)
-    ├── RouteLoader.cs              # Fetches /generate JSON, spawns street blocks & initializes managers
+    ├── RouteLoader.cs              # Fetches /generate JSON, selects saved street sections & initializes managers
     ├── BaseDistrict.cs             # Captures authored roads/houses, places landmarks, registers base deliveries/traffic
     ├── GameManager.cs              # Shift clock, economy, upgrades, PlayerPrefs save/load & HUD/menus
     ├── PlayerController.cs         # Scooter movement, stamina, jumping, collisions & debug fly mode
@@ -175,11 +188,11 @@ The project separates visual presentation and physics from procedural world gene
    - Run the local server (`python app.py`) on `http://127.0.0.1:5000`
 2. **Client (Unity):**
    - Open the project folder in **Unity Hub** using **Unity 6.3**
-   - Load the main scene and press **Play** to fetch the generated district, dialogues, and traffic from the local server
+   - Load the main scene and press **Play** to fetch routes, dialogues and traffic from the local server
 
-### Release build (Windows, 2.0.0)
+### Release build (Windows, 2.1.0)
 
-The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-2.0.0.exe`. Run it to choose an extraction folder, then open `Windows-2.0.0/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
+The release includes a 7z archive and a self-extracting version of the same files at `The_kitay-gorod/Build/Release/KitayGorod-2.1.0.exe`. Run it to choose an extraction folder, then open `Windows-2.1.0/The kitay-gorod.exe` in that folder. The game starts the bundled Python backend automatically.
 
 To rebuild it on Windows:
 
@@ -199,9 +212,9 @@ To rebuild it on Windows:
 
 2. **Build the Unity player** with Unity `6000.3.8f1`:
    - Open `The_kitay-gorod` in Unity Hub and select **File → Build Profiles**.
-   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `2.0.0`.
+   - Choose **Windows**, **Intel 64-bit**, ensure `Assets/_Project/Scenes/MainStreet.unity` is enabled, and set **Project Settings → Player → Version** to `2.1.0`.
    - In **Project Settings → Player → Icon**, use `Assets/_Project/UI/Icons/KitayGorodMetroIcon.png` for the Standalone icon.
-   - Build to `The_kitay-gorod/Windows-2.0.0` (or use another folder and update `package_release.ps1` accordingly).
+   - Build to `The_kitay-gorod/Windows-2.1.0` (or use another folder and update `package_release.ps1` accordingly).
 
 3. **Create the single-file release package:** install 7-Zip for Windows, then run:
 
@@ -209,13 +222,15 @@ To rebuild it on Windows:
    .\The_kitay-gorod\package_release.ps1
    ```
 
-   The script creates `The_kitay-gorod/Build/Release/KitayGorod-2.0.0.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
+   The script creates `The_kitay-gorod/Build/Release/KitayGorod-2.1.0.exe` and checks that its archive can be read. Share that `.exe`; the Python backend and Unity player are inside it.
 
 ### Editing the base district
 
-Open `Assets/_Project/Scenes/MainStreet.unity`. Keep authored road meshes beneath `Roads`, with `Road`/`Asphalt` materials, and house groups named `House` or `House (...)`. `BaseDistrict` captures their geometry before procedural routes spawn. Narrow surface strips remain visible on the map but do not receive car traffic. `Resources/District/Quarter.json` stores the additional lots, tree and bench placements, and triangulated park surfaces in world XZ coordinates. The base map, traffic and deliveries also initialize when the local backend is unavailable. The Python server is still required for the generated outer district and live dialogue API.
+Open `Assets/_Project/Scenes/MainStreet.unity` to play or inspect the finished district. **Tools → Kitay-Gorod → Verify saved MainStreet** checks the saved scenery, street sections and visibility references. The local server supplies route lengths, addresses, traffic and dialogue data.
 
-Use **Kitay-Gorod → Rebuild district prefabs** to regenerate prefabs and materials. The separate validation command loads MainStreet in memory, checks six UI sizes, both street prefabs in both languages, the parcel, housing, parks, SPAR and map, and simulates 1,200 metres of travel for each base traffic slot. Run it with the editor closed.
+For a full rebuild, open `Assets/_Project/Editor/DistrictSource.unity` alone. Run **Tools → Kitay-Gorod → Bake district** with the backend running if you changed the source geometry. After returning to Edit Mode, run **Tools → Kitay-Gorod → Rebuild MainStreet from DistrictSource**. This replaces MainStreet and its saved street data. Keep source changes in DistrictSource so they survive a rebuild.
+
+The separate validation command loads DistrictSource in memory, checks six UI sizes, both street prefabs in both languages, the parcel, housing, parks, SPAR and map, and simulates 1,200 metres of travel for each base traffic slot. Run it with the editor closed.
 
 ```powershell
 & 'C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Unity.exe' -batchmode -nographics -quit -projectPath "$PWD/The_kitay-gorod" -executeMethod DistrictPrefabBuilder.Validate -logFile "$PWD/district-validation.log"
@@ -252,6 +267,10 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Release history
 
+### Release 2.1.0
+- [x] Save the district and all 14 delivery streets in the playable scene
+- [x] Update traffic, collisions, SPAR, metro entrances and street details
+
 ### Release 2.0.0
 - [x] Add route guidance and an accessible metro platform
 - [x] Update parks, facade geometry, address signs and collision shapes
@@ -278,9 +297,9 @@ Backend regression checks (from `The_kitay-gorod_Python`): `./venv/Scripts/pytho
 
 ## Project Status
 
-![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%202.0.0-brightgreen?style=flat)
+![Project Completed](https://img.shields.io/badge/Project%20Completed-Release%202.1.0-brightgreen?style=flat)
 
-Release 2.0.0 is complete. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
+The project is fully complete as of release 2.1.0. The project includes the playable Unity client, bundled Python backend, bilingual dialogue, localization, save progression, and audio systems. Rebuild the single-file Windows release using the steps in **Getting Started**.
 
 ---
 

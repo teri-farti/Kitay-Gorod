@@ -90,7 +90,7 @@ public sealed class MetroStation : MonoBehaviour
         batches.Clear();
     }
 
-    TextMeshPro exitSign;
+    [SerializeField, HideInInspector] TextMeshPro exitSign;
 
     TextMeshPro Sign(string name, Vector3 position, float size, float yaw = 0)
     {
@@ -119,6 +119,26 @@ public sealed class MetroStation : MonoBehaviour
         light.range = range;
     }
 
+    [SerializeField, HideInInspector] Transform vestibule;
+
+    public void Bind(GameManager manager)
+    {
+        if (!vestibule)
+        {
+            var scenery=transform.Find("CityScenery");
+            if (scenery) vestibule=scenery.Find("Kitay-Gorod • vestibule");
+        }
+        if (vestibule)
+        {
+            Entrance=vestibule.position;
+            Facing=vestibule.rotation;
+        }
+        game=manager;
+        if (exitSign) return;
+        foreach (var label in GetComponentsInChildren<TextMeshPro>(true))
+            if (label.name=="Station exit") { exitSign=label; break; }
+    }
+
     public void Build(GameManager manager)
     {
         game = manager;
@@ -137,14 +157,59 @@ public sealed class MetroStation : MonoBehaviour
         root.SetParent(transform,true);
         root.SetPositionAndRotation(Entrance,Facing);
 
-        Box(granite,0,.06f,0,9,.12f,7,true);
-        Box(floor,0,.17f,0,8.6f,.1f,6.6f,true);
-        // The rear cladding must terminate inside the columns. Their outer
-        // faces used to share z=3.30 with the back wall and x=4 with the glass.
-        Box(enamel,0,1.86f,3.12f,7.62f,3.28f,.24f,true);
-        Doors(glass,bronze,enamel,2.96f,-1,.22f);
+        Box(granite,0,.06f,-2.2f,9,.12f,2.6f,true);
+        Box(floor,0,.17f,-2.1f,8.6f,.1f,2.4f,true);
+        Box(enamel,0,.55f,3.12f,7.62f,5.9f,.24f,true);
+        Box(stone,0,1.81f,3.27f,7.28f,3.32f,.11f);
+        Box(granite,0,.48f,3.34f,7.45f,.68f,.12f);
+        Box(bronze,0,.84f,3.34f,7.36f,.055f,.13f);
+        Doors(glass,bronze,enamel,2.94f,-1,-1.99f);
+        Box(strip,0,.71f,2.83f,4.78f,.07f,.13f);
+        Box(stone,0,2.13f,2.95f,7.36f,2.7f,.08f);
+        Box(bronze,0,.81f,2.86f,7.36f,.085f,.08f);
+        // A lit descent symbol remains visible from the street, above
+        // the lower doorway even when the steps are below eye level.
+        Box(enamel,0,2.08f,2.85f,1.22f,1.22f,.1f);
+        Box(strip,0,2.13f,2.779f,.092f,.66f,.046f);
+        for(int s=-1;s<=1;s+=2)
+            Box(strip,s*.159f,1.92f,2.775f,.475f,.091f,.046f,tilt:s*45);
+        // The station transition remains at the turnstiles. The flight
+        // drops 2.21 metres to the lower doors behind them.
+        for (int i=0;i<13;i++)
+        {
+            float y=.22f-(i+1)*.17f,z=-.76f+i*.28f;
+            Box(floor,0,y-.09f,z,4.96f,.18f,.28f);
+            Box(bronze,0,y+.004f,z-.116f,4.94f,.008f,.04f);
+        }
+        // End the landing exactly at the last tread, with no second
+        // horizontal face under the same patch of floor.
+        Box(granite,0,-2.09f,2.85f,4.96f,.2f,.22f);
+        for(int i=-1;i<=1;i++)
+        {
+            float x=i*2.35f;
+            Box(enamel,x,.59f,-1.27f,.22f,.9f,.75f,true);
+            Box(bronze,x,1.065f,-1.27f,.24f,.05f,.78f);
+            // Terminate behind the gate post, below its cap.
+            Box(bronze,x,-.06f,.87f,.075f,.076f,4.18f,pitch:31.26f);
+            for(int j=0;j<=12;j+=3)
+                Box(enamel,x,.47f-(j*.17f),-.76f+j*.28f,.052f,.90f,.052f);
+        }
         for (int s = -1; s <= 1; s+=2)
         {
+            Box(granite,s*3.49f,.06f,1.3f,2.02f,.12f,4.4f,true);
+            Box(floor,s*3.39f,.17f,1.2f,1.82f,.1f,4.2f,true);
+            Box(stone,s*2.59f,-.97f,1.05f,.22f,2.36f,3.9f);
+            Box(bronze,s*1.175f,.82f,-1.35f,2.13f,.07f,.09f);
+            Box(enamel,s*1.175f,.5425f,-1.35f,2.13f,.485f,.055f);
+            // Glass gates keep jumping riders on the landing until they
+            // use the station interaction instead of crossing the void.
+            const float sill=.855f, head=2.465f;
+            Box(Resources.Load<Material>("District/SparDisplayGlass"),s*1.175f,(sill+head)*.5f,-1.35f,
+                2.03f,head-sill,.024f,true);
+            foreach (float x in new[]{.135f,2.215f})
+                Box(enamel,s*x,(sill+head)*.5f,-1.35f,.05f,head-sill,.064f);
+            Box(bronze,s*1.175f,2.49f,-1.35f,2.13f,.05f,.084f);
+            Box(strip,s*2.455f,-.23f,.94f,.045f,.055f,4.16f,pitch:31.26f);
             Box(glass,s*3.94f,2.18f,0,.12f,2.56f,5.6f,true);
             Box(granite,s*3.94f,.57f,0,.24f,.74f,5.6f);
             for (int z = -3; z <= 3; z++)
@@ -158,8 +223,8 @@ public sealed class MetroStation : MonoBehaviour
                 Box(granite,s*3.94f,.52f,z,.78f,.7f,.78f);
                 Box(bronze,s*3.94f,3.34f,z,.82f,.16f,.82f);
             }
-            Box(enamel,s*2.7f,.79f,-.5f,.4f,1.14f,3.3f,true);
-            Box(bronze,s*2.7f,1.4f,-.5f,.43f,.09f,3.35f);
+            Box(enamel,s*2.7f,.79f,.35f,.4f,1.14f,5.1f,true);
+            Box(bronze,s*2.7f,1.405f,.35f,.43f,.09f,5.15f);
             Box(s<0 ? orange : violet,s*2.2f,3.5f,-3.69f,4.4f,.095f,.07f);
             // Freestanding red M, including the feet.
             Box(red,s*.79f,5.02f,-3,.29f,1.62f,.32f,false,s*20);
@@ -189,6 +254,7 @@ public sealed class MetroStation : MonoBehaviour
             Box(bronze,s*2.7f,3.41f,-3.55f,.46f,.13f,.64f);
         }
         exitSign = Sign(UITheme.Tr("ВЫХОД","EXIT"),new Vector3(0,3,-3.44f),4,180);
+        exitSign.name="Station exit";
         Box(strip,0,3.46f,-3.5f,5,.08f,.1f);
         for (int s = -1; s <= 1; s+=2)
         {
@@ -224,6 +290,78 @@ public sealed class MetroStation : MonoBehaviour
         root.position = Platform + new Vector3(-8,0,5);
         BuildNumberedTrain(strip,red);
         Flush();
+    }
+
+    // Clip only the visible surface meshes after the foundation has its
+    // final size. Keep the shared source meshes and street physics intact.
+    public void OpenStairwell(params Transform[] surfaces)
+    {
+        var station=Quaternion.Inverse(Facing);
+        foreach (var surface in surfaces)
+        {
+            if (!surface || !surface.TryGetComponent(out MeshFilter filter)) continue;
+            var source=filter.sharedMesh;
+            var positions=source.vertices;
+            var uv=source.uv;
+            var output=new List<Vector3>();
+            var mapping=new List<Vector2>();
+            var groups=new List<int>[source.subMeshCount];
+            var corners=new List<(Vector3 p,Vector2 uv)>();
+            var inside=new List<(Vector3 p,Vector2 uv)>();
+            var outside=new List<(Vector3 p,Vector2 uv)>();
+            for(int group=0;group<groups.Length;group++)
+            {
+                var indices=groups[group]=new List<int>();
+                var tris=source.GetTriangles(group);
+                for(int k=0;k<tris.Length;k+=3)
+                {
+                    corners.Clear();
+                    for(int j=0;j<3;j++)
+                    {
+                        int id=tris[k+j];
+                        corners.Add((positions[id],uv[id]));
+                    }
+                    // Retain each outside polygon once, continuing with
+                    // the still unclassified interior for the next plane.
+                    for(int plane=0;plane<4 && corners.Count>=3;plane++)
+                    {
+                        float Distance(Vector3 p)
+                        {
+                            var q=station*(surface.TransformPoint(p)-Entrance);
+                            return plane switch {0=>q.x-2.49f,1=>-q.x-2.49f,2=>q.z-3.02f,_=>-q.z-.9f};
+                        }
+                        inside.Clear();outside.Clear();
+                        var prev=corners[corners.Count-1];
+                        float a=Distance(prev.p);
+                        foreach(var next in corners)
+                        {
+                            float b=Distance(next.p);
+                            if ((a>0)!=(b>0))
+                            {
+                                float t=a/(a-b);
+                                var cut=(Vector3.Lerp(prev.p,next.p,t),Vector2.Lerp(prev.uv,next.uv,t));
+                                inside.Add(cut);outside.Add(cut);
+                            }
+                            (b>0 ? outside : inside).Add(next);
+                            prev=next;a=b;
+                        }
+                        int start=output.Count;
+                        foreach(var v in outside){output.Add(v.p);mapping.Add(v.uv);}
+                        for(int j=2;j<outside.Count;j++)
+                        {
+                            indices.Add(start);indices.Add(start+j-1);indices.Add(start+j);
+                        }
+                        (corners,inside)=(inside,corners);
+                    }
+                }
+            }
+            var mesh=new Mesh{name=source.name+" with metro stairwell"};
+            mesh.SetVertices(output);mesh.SetUVs(0,mapping);mesh.subMeshCount=groups.Length;
+            for(int i=0;i<groups.Length;i++) mesh.SetTriangles(groups[i],i);
+            mesh.RecalculateNormals();mesh.RecalculateTangents();
+            filter.sharedMesh=mesh;
+            owned.Add(mesh);
+        }
     }
 
     void Doors(Material glass, Material brass, Material frame, float z, int facing, float bottom)

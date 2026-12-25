@@ -34,16 +34,33 @@ public partial class BaseDistrict
         // The raised garden is authored separately from the six generated parks.
         var terrace = GameObject.Find("GorkaPark");
         if (!terrace) return;
+        // The two paths in Quarter meet the lower landing at 18 cm.
+        // Move the entire group, including the lettering and raised beds.
+        terrace.transform.position += terrace.transform.TransformDirection(new Vector3(-1.6f,-.399f,-2f));
         foreach (Transform child in terrace.transform)
         {
             if (child.name.StartsWith("ParkBench"))
             {
                 foreach (Transform old in child) old.gameObject.SetActive(false);
+                child.position-=Vector3.up*.005f;
                 InstallBench(child);
             }
             else if (child.name.EndsWith("courtyard") || child.name.EndsWith("upper terrace") || child.name == "Terrace Step")
             {
                 if (!child.TryGetComponent(out MeshFilter filter)) continue;
+                if (child.name.EndsWith("upper terrace"))
+                {
+                    float extra=child.GetComponent<Renderer>().bounds.min.y-.1f;
+                    child.localScale+=Vector3.up*extra;
+                    child.position-=Vector3.up*(extra*.5f);
+                }
+                // Place the three treads in front of the riser. The authored
+                // cubes were entirely inside the upper landing.
+                if (child.name=="Terrace Step")
+                {
+                    child.localPosition-=Vector3.forward*.91f;
+                    child.localPosition+=Vector3.up*.065f;
+                }
                 var mesh = Instantiate(filter.sharedMesh);
                 var vertices = mesh.vertices;
                 var normals = mesh.normals;
@@ -51,8 +68,9 @@ public partial class BaseDistrict
                 for(int i=0;i<uv.Length;i++)
                 {
                     Vector3 p = child.TransformPoint(vertices[i]);
+                    var along=Mathf.Abs(normals[i].x)>.5f ? child.forward : child.right;
                     uv[i] = Mathf.Abs(normals[i].y) > .5f ? new Vector2(p.x,p.z)/2 :
-                        new Vector2(p.x+p.z,p.y)/2;
+                        new Vector2(Vector3.Dot(p,along),p.y)/2;
                 }
                 mesh.uv = uv;
                 pavingMeshes.Add(mesh);
@@ -63,6 +81,12 @@ public partial class BaseDistrict
 
         var sign = terrace.transform.Find("Zigzag courtyard sign");
         if (!sign) return;
+        var lettering=terrace.transform.Find("Lettering");
+        if (lettering && lettering.TryGetComponent(out TMPro.TextMeshPro text))
+        {
+            lettering.position=sign.position-sign.forward*(sign.lossyScale.z*.5f+.026f);
+            text.ForceMeshUpdate();
+        }
         for (int side = -1; side <= 1; side += 2)
         {
             var post = new GameObject("Courtyard sign support");
@@ -164,7 +188,7 @@ public partial class BaseDistrict
         mesh.SetTriangles(wood,0);
         mesh.SetTriangles(metal,1);
         mesh.RecalculateNormals();
-        mesh.UploadMeshData(true);
+        if (Application.isPlaying) mesh.UploadMeshData(true);
         return mesh;
     }
 }

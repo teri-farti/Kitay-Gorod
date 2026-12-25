@@ -4,6 +4,7 @@ using UnityEngine;
 // The authored scene is the source of truth for the central district.
 public partial class BaseDistrict : MonoBehaviour
 {
+    [System.Serializable]
     public struct Footprint
     {
         public Vector3 center, size;
@@ -12,19 +13,32 @@ public partial class BaseDistrict : MonoBehaviour
         public string title;
         public Mesh parkMesh;
     }
+    [System.Serializable]
     public struct Road
     {
         public Vector3 center, forward, right;
         public float length, width;
     }
-    public readonly List<Footprint> footprints = new List<Footprint>();
-    public readonly List<Road> roads = new List<Road>();
-    public readonly List<ObstacleSlotData> traffic = new List<ObstacleSlotData>();
+    [HideInInspector] public List<Footprint> footprints = new List<Footprint>();
+    [HideInInspector] public List<Road> roads = new List<Road>();
+    [HideInInspector] public List<ObstacleSlotData> traffic = new List<ObstacleSlotData>();
     GameManager manager;
+    const string CentralStreet = "Большой Спасоглинищевский пер.";
+    [SerializeField, HideInInspector] List<Transform> deliveryPoints = new();
 
-    public void Initialize(GameManager gameManager, DistrictBuildingFootprint spar = null)
+    public void Bind(GameManager game)
+    {
+        manager=game;
+        for (int i=0; i<deliveryPoints.Count; ++i)
+            manager?.RegisterAddress(CentralStreet + ", д. " + (i+1), deliveryPoints[i], Vector3.zero);
+        GetComponent<MetroStation>().Bind(game);
+        Enclose(null);
+    }
+
+    public void Initialize(GameManager gameManager, DistrictBuildingFootprint spar = null, DistrictBake ready = null)
     {
         manager = gameManager;
+        layout=JsonUtility.FromJson<StreetLayout>(Resources.Load<TextAsset>("District/StreetLayout").text);
         var roadsRoot = GameObject.Find("Roads");
         if (roadsRoot == null) return;
         foreach (MeshFilter mesh in roadsRoot.GetComponentsInChildren<MeshFilter>())
@@ -79,6 +93,7 @@ public partial class BaseDistrict : MonoBehaviour
                 {
                     if (part != footprint.transform) continue;
                     AlignHouse(footprint, lots, upright);
+                    ApplySetback(footprint);
                     if (part.name == "Historic building 011")
                         MetroStation.ReplaceSection(footprint);
                     FitFacadeModules(part);
@@ -96,15 +111,19 @@ public partial class BaseDistrict : MonoBehaviour
         }
         if (spar != null)
         {
+            if (!ready) FinishShop(spar.transform);
+            ProtectStaff(spar.transform);
             AddBuilding(spar, "SPAR");
             RegisterHouse(spar.WorldBounds, number++, spar.transform);
         }
-        BuildQuarter(plan, ref number);
+        BuildQuarter(plan, ref number, ready);
         var station = gameObject.AddComponent<MetroStation>();
-        station.Build(manager);
+        if (ready) station.Bind(manager);
+        else station.Build(manager);
         footprints.Add(new Footprint { center = MetroStation.Entrance, rotation = MetroStation.Facing,
             size = new Vector3(9, 4, 7), title = "Metro" });
         foreach (Road road in roads) AddTraffic(road);
+        Enclose(null);
         Physics.SyncTransforms();
     }
 
@@ -144,7 +163,8 @@ public partial class BaseDistrict : MonoBehaviour
         anchor.SetParent(transform);
         anchor.position = entrance;
         anchor.rotation = Quaternion.LookRotation(road.forward);
-        string street = "Большой Спасоглинищевский пер.";
+        deliveryPoints.Add(anchor);
+        string street = CentralStreet;
         string house = "д. " + number;
         manager?.RegisterAddress(street + ", " + house, anchor, Vector3.zero);
         var plaque = Resources.Load<GameObject>("District/AddressPlaque");

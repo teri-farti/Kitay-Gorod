@@ -44,8 +44,16 @@ public class CameraFollow : MonoBehaviour
         Cursor.visible = true;
     }
 
-    // Ignore our own capsule, triggers and thin street furniture. A lamp post
-    // passing through the view should not push the camera onto the rider.
+    // Platform columns share a GameObject with the walls and floor. Test the
+    // individual collider, so only the posts pass through the camera boom.
+    static bool IsPost(Collider obstacle)
+    {
+        if (obstacle is not BoxCollider && obstacle is not MeshCollider) return false;
+        Vector3 size = obstacle.bounds.size;
+        // World bounds include the diagonal of a rotated square column.
+        return size.y >= 2.6f && size.x <= 1.35f && size.z <= 1.35f;
+    }
+
     float FreeDistance(Vector3 pivot, Quaternion rotation, float radius)
     {
         Vector3 direction = rotation * Vector3.back;
@@ -55,7 +63,7 @@ public class CameraFollow : MonoBehaviour
         for (int i=0;i<count;i++)
         {
             Collider c = hits[i].collider;
-            if (c.transform.IsChildOf(target) || c is CapsuleCollider || c is CharacterController) continue;
+            if (c.transform.IsChildOf(target) || c is CapsuleCollider || c is CharacterController || IsPost(c)) continue;
             free = Mathf.Min(free,Mathf.Max(.06f,hits[i].distance - collisionPadding));
         }
         return free;

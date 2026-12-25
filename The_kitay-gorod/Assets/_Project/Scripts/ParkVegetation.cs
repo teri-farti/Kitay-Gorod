@@ -60,7 +60,7 @@ public sealed partial class ParkVegetation : MonoBehaviour
         mesh.subMeshCount = 3;
         for (int i = 0; i < 3; i++) mesh.SetTriangles(model.faces[i], i);
         mesh.RecalculateNormals();
-        mesh.UploadMeshData(true);
+        mesh.UploadMeshData(!Application.isEditor);
         owned.Add(mesh);
         return mesh;
     }

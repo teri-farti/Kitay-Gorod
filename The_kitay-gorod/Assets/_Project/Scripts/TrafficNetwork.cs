@@ -166,16 +166,41 @@ public sealed class TrafficNetwork
     public sealed class Traveller
     {
         Node from, to;
-        readonly float offset;
+        float offset;
         readonly Vector2[] path = new Vector2[17];
         int index, count, turn;
         Vector2 position;
         const float Trim = 10f;
 
+        // Plan advances "from" to the junction being traversed. Index
+        // zero is the incoming straight up to the stop line.
+        internal bool HasCrossing => from.neighbours.Count!=2;
+        internal bool InJunction => index>0 && HasCrossing;
+        internal float StopDistance => index==0 ? Vector2.Distance(position,path[0]) : 0;
+        internal float TurnSpeed => from.neighbours.Count==1 ? 3.8f :
+            Vector2.Dot((path[1]-path[0]).normalized,ExitDirection)>.87f ? 6.6f : 5.2f;
+        internal bool SameJunction(Traveller other) => from==other.from;
+        internal Vector2 Exit => path[count-1];
+        internal Vector2 ExitDirection => (to.position-from.position).normalized;
+
+        // A junction turn mutates the path as well as the position. Preview
+        // on a spare cursor so a blocked move consumes neither distance nor
+        // the next turn. No per-frame path allocations.
+        internal Traveller() {}
+        internal void CopyFrom(Traveller other)
+        {
+            from=other.from; to=other.to; offset=other.offset;
+            index=other.index; count=other.count; turn=other.turn;
+            position=other.position;
+            System.Array.Copy(other.path,index,path,index,count-index);
+        }
+
         public Traveller(TrafficNetwork graph, ObstacleSlotData slot, int seed)
         {
             turn = seed;
-            offset = slot.type == "car" ? 1.85f : 5.65f;
+            // Spread pedestrians across the pavement rather than putting
+            // everyone on the same centreline.
+            offset = slot.type == "car" ? 1.85f : 5.47f + (seed*7%11)*.103f;
             Vector2 p = new Vector2(slot.x, slot.z);
             Vector2 heading = new Vector2(slot.endX - slot.startX, slot.endZ - slot.startZ).normalized;
             float best = float.MaxValue;

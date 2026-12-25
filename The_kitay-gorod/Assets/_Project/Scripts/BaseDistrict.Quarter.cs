@@ -6,7 +6,7 @@ public partial class BaseDistrict
     [System.Serializable] class Park
     {
         public string name;
-        public float[] lawn, walk;
+        public float[] lawn, walk, rise;
     }
     [System.Serializable] class Lot
     {
@@ -20,7 +20,7 @@ public partial class BaseDistrict
         public Vector3[] trees, benches;
     }
 
-    void BuildQuarter(Quarter plan, ref int number)
+    void BuildQuarter(Quarter plan, ref int number,bool prepared)
     {
         var root = new GameObject("Kitay-Gorod").transform;
         root.SetParent(transform, true);
@@ -47,24 +47,65 @@ public partial class BaseDistrict
             var mesh = CreateParkMesh(park);
             // The lawn triangles are a planting mask and map data only.
             // Leave the original continuous Ground texture exposed in play.
-            var path = new Mesh { name = park.name + " paving" };
-            var vertices = mesh.vertices;
-            path.vertices = vertices;
-            path.uv = System.Array.ConvertAll(vertices,p => new Vector2(p.x,p.z)/2);
-            path.triangles = mesh.GetTriangles(1);
-            path.RecalculateNormals();
+            var path = BuildPath(park);
             pavingMeshes.Add(path);
             obj.AddComponent<MeshFilter>().sharedMesh = path;
             obj.AddComponent<MeshRenderer>().sharedMaterial = paving;
+            obj.AddComponent<MeshCollider>().sharedMesh = path;
             footprints.Add(new Footprint { center = mesh.bounds.center, size = mesh.bounds.size, parkMesh = mesh,
                 rotation = Quaternion.identity, park = true,
                 title = park.name == "Gorka" ? "Парк Горка" : park.name == "Ilyinsky" ? "Ильинский сквер" : null });
         }
 
-        var planting = gameObject.AddComponent<ParkVegetation>();
-        planting.Build(root, plan.trees, plan.benches, footprints);
+        if (!prepared)
+        {
+            var plants=new GameObject("Park vegetation").transform;
+            plants.SetParent(root,false);
+            gameObject.AddComponent<ParkVegetation>().Build(plants,plan.trees,plan.benches,footprints);
+        }
         BuildRotunda(root, gravel);
         FurnishParks(root,plan.benches);
+    }
+
+    static Mesh BuildPath(Park park)
+    {
+        // The layout is triangulated offline. Only the outside edges need
+        // thickness. Keep the planting/map triangles separate from the ramps.
+        var points = new System.Collections.Generic.List<Vector3>();
+        var uv = new System.Collections.Generic.List<Vector2>();
+        var triangles = new System.Collections.Generic.List<int>();
+        var boundary = new System.Collections.Generic.HashSet<(Vector3,Vector3)>();
+        for (int i=0;i<park.walk.Length/2;i++)
+        {
+            var p = new Vector3(park.walk[2*i],.18f+(park.rise?[i] ?? 0),park.walk[2*i+1]);
+            points.Add(p);
+            uv.Add(new Vector2(p.x,p.z)/2);
+            triangles.Add(i);
+        }
+        for (int i=0;i<points.Count;i++)
+        {
+            var a=points[i];
+            var b=points[i%3==2 ? i-2 : i+1];
+            if (!boundary.Remove((b,a))) boundary.Add((a,b));
+        }
+        foreach (var (a,b) in boundary)
+        {
+            int i=points.Count;
+            float length=Vector3.Distance(a,b)/2;
+            points.Add(a); points.Add(new Vector3(a.x,.1f,a.z));
+            points.Add(new Vector3(b.x,.1f,b.z)); points.Add(b);
+            uv.Add(new Vector2(0,a.y/2)); uv.Add(new Vector2(0,.05f));
+            uv.Add(new Vector2(length,.05f)); uv.Add(new Vector2(length,b.y/2));
+            triangles.Add(i);triangles.Add(i+1);triangles.Add(i+2);
+            triangles.Add(i);triangles.Add(i+2);triangles.Add(i+3);
+        }
+        var path = new Mesh { name = park.name + " paving" };
+        path.SetVertices(points);
+        path.SetUVs(0,uv);
+        path.SetTriangles(triangles,0);
+        path.RecalculateNormals();
+        path.RecalculateTangents();
+        return path;
     }
 
     static Mesh CreateParkMesh(Park park)
@@ -125,13 +166,18 @@ public partial class BaseDistrict
 
     void OnDestroy()
     {
+        if (IsPrepared) return;
         if (Application.isPlaying)
         {
             Destroy(copper);
+            ReleaseShop();
             Destroy(paving);
             Destroy(oak);
             Destroy(iron);
             Destroy(benchMesh);
+            Destroy(masonry);
+            Destroy(coping);
+            foreach (var mesh in wallMeshes) Destroy(mesh);
             foreach (var mesh in pavingMeshes) Destroy(mesh);
         }
         foreach (var footprint in footprints)

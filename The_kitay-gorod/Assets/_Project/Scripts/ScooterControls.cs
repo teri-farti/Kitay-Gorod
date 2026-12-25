@@ -57,12 +57,23 @@ public sealed class ScooterControls : MonoBehaviour
         toGlove = toHandlebar.inverse;
         handPoints = gloves.vertices;
         handSource = System.Array.ConvertAll(handPoints, toHandlebar.MultiplyPoint3x4);
+        var triangles=new List<int>(gloves.triangles);
+        var palms=new List<int>();
+        var digits=new List<List<int>>();
         foreach (var piece in Islands(gloves,handSource))
         {
             var c = Center(piece,handSource);
+            if (c.z<.21f)
+            {
+                ClosePalm(piece,Mathf.Sign(c.x),triangles);
+                palms.AddRange(piece);
+                continue;
+            }
+            digits.Add(piece);
+            if (c.z<.26f) continue;
             // Index and middle fingers reach over the lever. The other
             // fingers and thumb stay wrapped around the rubber grip.
-            if (c.z < .26f || Mathf.Abs(c.x) > .316f) continue;
+            if (Mathf.Abs(c.x) > .316f) continue;
             foreach (int i in piece)
             {
                 Vector3 p = handSource[i];
@@ -70,7 +81,117 @@ public sealed class ScooterControls : MonoBehaviour
                 fingers.Add((i,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,1.52f,angle))));
             }
         }
+        CloseDigits(digits,palms,triangles);
+        gloves.SetTriangles(triangles,0);
         Pose();
+    }
+
+    // The glove model uses open tubes for all ten digits. Collect the
+    // unpaired edges, welding UV seams for this lookup only. Reverse each
+    // boundary edge to give its cap the same winding as the original mesh.
+    void CloseDigits(List<List<int>> digits,List<int> palms,List<int> triangles)
+    {
+        var weld=new Dictionary<Vector3Int,int>();
+        var ids=new int[handSource.Length];
+        foreach (var piece in digits)
+        foreach (int i in piece)
+        {
+            var key=Vector3Int.RoundToInt(handSource[i]*100000);
+            if (!weld.TryGetValue(key,out var first)) weld[key]=first=i;
+            ids[i]=first+1;
+        }
+        var edges=new HashSet<(int,int)>();
+        for (int k=0;k<triangles.Count;k+=3)
+        for (int j=0;j<3;j++)
+        {
+            int a=ids[triangles[k+j]]-1,b=ids[triangles[k+(j+1)%3]]-1;
+            if (a<0 || b<0 || a==b) continue;
+            if (!edges.Remove((a,b))) edges.Add((b,a));
+        }
+        var rim=new Dictionary<int,int>();
+        foreach (var (a,b) in edges) rim[a]=b;
+        foreach (var piece in digits)
+        {
+            bool thumb=Center(piece,handSource).z<.26f;
+            float side=Mathf.Sign(handSource[piece[0]].x);
+            foreach (int start in piece)
+            {
+                if (!rim.ContainsKey(start)) continue;
+                var loop=new List<int>();
+                int at=start;
+                while (rim.TryGetValue(at,out var next))
+                {
+                    loop.Add(at);
+                    rim.Remove(at);
+                    at=next;
+                }
+                if (at!=start || loop.Count<3) continue;
+                int joint=start;
+                if (thumb && Center(loop,handSource).y>.95f)
+                {
+                    // Stitch the base into the palm before either the gas
+                    // or brake animation. Both pieces share this vertex.
+                    var anchor=new Vector3(side*.298f,.951f,.237f);
+                    float best=float.PositiveInfinity;
+                    foreach (int i in palms)
+                    {
+                        float distance=(handSource[i]-anchor).sqrMagnitude;
+                        if (distance<best) { best=distance; joint=i; }
+                    }
+                }
+                for (int i=0;i<loop.Count;i++)
+                {
+                    int a=loop[i],b=loop[(i+1)%loop.Count];
+                    if (a==joint || b==joint) continue;
+                    triangles.Add(a); triangles.Add(b); triangles.Add(joint);
+                }
+            }
+            if (!thumb) continue;
+            foreach (int i in piece)
+            {
+                var p=handSource[i];
+                float along=p.y-.45f*(p.z+(side<0 ? .006f : 0));
+                float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.819f,.869f,along));
+                handSource[i]+=new Vector3(side*.027f,.009f,.001f)*blend;
+            }
+        }
+    }
+
+    // The imported cuffs end in open vertical rings behind the knuckles.
+    // Widen each ring across all four fingers and close its front face.
+    void ClosePalm(List<int> piece,float side,List<int> triangles)
+    {
+        var rim=new List<int>();
+        float front=float.NegativeInfinity;
+        foreach (int i in piece) front=Mathf.Max(front,handSource[i].z);
+        float centerX=0;
+        foreach (int i in piece)
+        {
+            var p=handSource[i];
+            if (p.z<front-.005f || rim.Exists(j=>(handSource[j]-p).sqrMagnitude<1e-10f)) continue;
+            rim.Add(i);
+            centerX+=p.x;
+        }
+        if (rim.Count<8) return;
+        centerX/=rim.Count;
+        float Angle(int index)
+        {
+            var p=handSource[index];
+            return Mathf.Atan2(p.y-.982f,p.x-centerX);
+        }
+        rim.Sort((a,b)=>Angle(a).CompareTo(Angle(b)));
+        for (int j=1;j<rim.Count-1;j++)
+        {
+            triangles.Add(rim[0]);triangles.Add(rim[j]);triangles.Add(rim[j+1]);
+        }
+        foreach (int i in piece)
+        {
+            var p=handSource[i];
+            float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(front-.063f,front-.004f,p.z));
+            var knuckle=new Vector3(centerX-side*.002f+(p.x-centerX)*2.12f,
+                .971f+(p.y-.982f)*.54f,p.z+.015f);
+            handSource[i]=Vector3.Lerp(p,knuckle,blend);
+        }
     }
 
     static Vector3 Center(List<int> piece, Vector3[] vertices)

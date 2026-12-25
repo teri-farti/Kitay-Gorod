@@ -6,10 +6,10 @@ public class StreetBlock : MonoBehaviour
     public TMP_Text signText;
     static TMP_FontAsset addressFont;
 
-    private string rawStreet = "";
-    private string rawHouse = "";
-    private bool lastLangState = false;
-    private bool initialized = false;
+    [SerializeField, HideInInspector] private string rawStreet = "";
+    [SerializeField, HideInInspector] private string rawHouse = "";
+    [SerializeField, HideInInspector] private bool lastLangState = false;
+    [SerializeField, HideInInspector] private bool initialized = false;
 
     public void Setup(BlockData data)
     {

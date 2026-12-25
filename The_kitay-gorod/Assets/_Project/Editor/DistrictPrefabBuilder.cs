@@ -293,7 +293,7 @@ public static class DistrictPrefabBuilder
 
     public static void Validate()
     {
-        EditorSceneManager.OpenScene("Assets/_Project/Scenes/MainStreet.unity");
+        EditorSceneManager.OpenScene(DistrictSceneBuilder.Source);
         var loader = UnityEngine.Object.FindFirstObjectByType<RouteLoader>();
         ValidateBlock(loader.straightPrefab, 8);
         ValidateBlock(loader.endPrefab, 14);

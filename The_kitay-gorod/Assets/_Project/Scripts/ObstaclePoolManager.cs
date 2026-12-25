@@ -17,7 +17,8 @@ public class ObstacleSlotData
     public float endZ;
 }
 
-public class ObstaclePoolManager : MonoBehaviour
+[DefaultExecutionOrder(-10)]
+public partial class ObstaclePoolManager : MonoBehaviour
 {
     [Header("Игрок и радиус спавна")]
     public Transform player;
@@ -55,6 +56,9 @@ public class ObstaclePoolManager : MonoBehaviour
         public float autoGroundY;
         public HumanoidProceduralAnim humanAnim;
         public VehicleWheels wheels;
+        public Body shape;
+        public Vector2 displacement, impulse;
+        public float wait,detour,stagger,queued,speed,passSide;
     }
 
     private ObstacleSlotData[] allSlots;
@@ -138,28 +142,28 @@ public class ObstaclePoolManager : MonoBehaviour
             if (slot.speed <= 0.01f) continue;
 
             float currentSpd = slot.speed * (slot.type == "car" ? carSpeedMultiplier : personSpeedMultiplier);
-            travellers[i].Advance(slot, currentSpd * dt);
-
-            if (activeObstacles.TryGetValue(i, out PooledEntry entry) && entry != null && entry.obj != null)
+            if (activeObstacles.TryGetValue(i, out PooledEntry entry) && entry.obj)
             {
+                if (slot.type=="person") currentSpd=Mathf.Min(2.15f,currentSpd);
+                float moved=AdvanceVisible(i,entry,currentSpd,dt);
                 ApplySlotTransform(i, slot, entry);
-                if (entry.wheels != null) entry.wheels.Roll(currentSpd * dt);
+                if (entry.wheels != null) entry.wheels.Roll(moved);
                 if (entry.humanAnim != null)
-                    entry.humanAnim.SetMoveSpeed(currentSpd);
+                    entry.humanAnim.SetMoveSpeed(moved/dt);
             }
+            else travellers[i].Advance(slot, currentSpd * dt);
         }
     }
 
-    float ResolveGroundY(int slotIdx, ObstacleSlotData slot)
+    float ResolveGroundY(int slotIdx, ObstacleSlotData slot,Vector2 point)
     {
         if (!snapToSurfaceRaycast) return slot.y;
 
-        Vector2 point = new(slot.x,slot.z);
         if (!surfaceResolved[slotIdx] || (point-surfaceSamples[slotIdx]).sqrMagnitude > .45f*.45f)
         {
             surfaceSamples[slotIdx] = point;
             surfaceResolved[slotIdx] = false;
-            Vector3 rayStart = new Vector3(slot.x, slot.y + 1.1f, slot.z);
+            Vector3 rayStart = new Vector3(point.x, slot.y + 1.1f, point.y);
             int count = Physics.RaycastNonAlloc(rayStart, Vector3.down, surfaceHits, 2f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float bestY = float.MinValue;
@@ -172,7 +176,7 @@ public class ObstaclePoolManager : MonoBehaviour
                 if (col.name == "Asphalt Foundation" || col.name == "WideAsphaltBase" || col.name == "EndPlazaAsphalt") continue;
                 if (!col.TryGetComponent(out Renderer surface) || surface.sharedMaterial == null) continue;
                 string material = surface.sharedMaterial.name;
-                if (material == "Asphalt" || (slot.speed > .01f && material == "Road"))
+                if (material == "Asphalt" || (slot.speed > .01f && (material == "Road" || material=="Junction asphalt")))
                     bestY = Mathf.Max(bestY, hit.point.y);
             }
             if (bestY > -999f)
@@ -187,7 +191,8 @@ public class ObstaclePoolManager : MonoBehaviour
     void ApplySlotTransform(int idx, ObstacleSlotData slot, PooledEntry entry)
     {
         float rotFix = GetRotationOffset(slot.type, entry.variantIndex);
-        float baseSurfaceY = ResolveGroundY(idx, slot);
+        Vector2 point=new(slot.x+entry.displacement.x,slot.z+entry.displacement.y);
+        float baseSurfaceY = ResolveGroundY(idx, slot,point);
         // Keep the last valid elevation across a seam or missed ray at a crossing.
         bool onSurface = slot.speed > .01f || surfaceResolved[idx] || !snapToSurfaceRaycast;
         float typeExtra = carHeightExtra;
@@ -196,9 +201,16 @@ public class ObstaclePoolManager : MonoBehaviour
         else if (slot.type == "bush") typeExtra = bushHeightExtra;
 
         entry.obj.transform.SetPositionAndRotation(
-            new Vector3(slot.x, baseSurfaceY + entry.autoGroundY + typeExtra, slot.z),
+            new Vector3(point.x, baseSurfaceY + entry.autoGroundY + typeExtra, point.y),
             Quaternion.Euler(0f, slot.rotY + rotFix, 0f)
         );
+        if (entry.stagger>0 && entry.impulse.sqrMagnitude>.001f)
+        {
+            var axis=new Vector3(entry.impulse.y,0,-entry.impulse.x);
+            float reach=FreeStep(point,entry.impulse.normalized*.66f);
+            float tilt=22*Mathf.Sin(Mathf.PI*entry.stagger/.52f)*Mathf.Clamp01(reach/.66f);
+            entry.obj.transform.rotation=Quaternion.AngleAxis(tilt,axis)*entry.obj.transform.rotation;
+        }
         if (entry.obj.activeSelf != onSurface) entry.obj.SetActive(onSurface);
     }
 
@@ -239,6 +251,7 @@ public class ObstaclePoolManager : MonoBehaviour
             for (int r = 0; r < toRemove.Count; r++)
             {
                 int idx = toRemove[r];
+                moving.Remove(idx);
                 ReturnToPool(allSlots[idx].type, activeObstacles[idx]);
                 activeObstacles.Remove(idx);
             }
@@ -252,28 +265,45 @@ public class ObstaclePoolManager : MonoBehaviour
             float preload = Mathf.Max(spawnRadius, Range(slot));
             if ((dx * dx + dz * dz) <= (slot.speed > .01f ? preload * preload : spawnSq))
             {
+                // Half dimensions of the bodywork without the mirrors.
+                var half=slot.type=="car"
+                    ? (GetVariantIndex(slot.type,i)==1 ? new Vector2(.94f,2.17f) : new Vector2(.91f,2.30f))
+                    : new Vector2(.225f,.16f);
+                var shape=new Body(new Vector2(slot.x,slot.z),slot.rotY,half);
+                if (slot.speed>.01f && (!Clear(i,shape) || (slot.type=="person" && !Fits(shape.center)) ||
+                    (slot.type=="car" && travellers[i].InJunction && !CanEnter(i,travellers[i])))) continue;
+                // Outside the visible area a slot can catch a queue from
+                // behind. Wait for a safe opening before joining the lane.
+                if (slot.speed>.01f && !HasSpawnRoom(shape,slot.type)) continue;
                 PooledEntry entry = GetFromPool(slot.type, i);
                 if (entry != null && entry.obj != null)
                 {
+                    entry.shape=shape;
+                    entry.displacement=entry.impulse=Vector2.zero;
+                    entry.wait=entry.detour=entry.stagger=entry.queued=entry.passSide=0;
+                    entry.speed=slot.type=="car"
+                        ? Mathf.Min(travellers[i]?.StopDistance<8 ? 2f : 7f,slot.speed*carSpeedMultiplier)
+                        : Mathf.Min(2,slot.speed*personSpeedMultiplier);
+                    if(slot.speed>.01f) moving.Add(i);
                     ApplySlotTransform(i, slot, entry);
                     activeObstacles[i] = entry;
                 }
             }
         }
     }
-    public bool CheckMovingObstacleHitPlayer(Vector3 playerPos, float hitRadius, float hitHeight)
-    {
-        foreach (var kvp in activeObstacles)
-        {
-            ObstacleSlotData slot = allSlots[kvp.Key];
-            if (slot.speed <= 0.01f || !kvp.Value.obj.activeInHierarchy) continue;
-            if (Mathf.Abs(playerPos.y - cachedSurfaceY[kvp.Key]) > hitHeight) continue;
 
-            float totalR = hitRadius + (slot.type == "car" ? 1.55f : 0.65f);
-            float dx = slot.x - playerPos.x; float dz = slot.z - playerPos.z;
-            if ((dx * dx + dz * dz) <= totalR * totalR) return true;
+    bool HasSpawnRoom(Body shape,string type)
+    {
+        float spacing=type=="car" ? 9f : 1.65f;
+        foreach (var other in moving)
+        {
+            if(allSlots[other].type!=type) continue;
+            var neighbour=activeObstacles[other].shape;
+            var delta=shape.center-neighbour.center;
+            if(delta.sqrMagnitude>spacing*spacing) continue;
+            if(type=="person" || Mathf.Abs(Vector2.Dot(delta,shape.right))<2.1f) return false;
         }
-        return false;
+        return true;
     }
 
     PooledEntry GetFromPool(string type, int seedIndex)
@@ -311,8 +341,7 @@ public class ObstaclePoolManager : MonoBehaviour
         float bottomOffset = type == "person" ? 0f : created.transform.position.y - ModelBounds(created).min.y;
         if (type == "car" || type == "person")
         {
-            // Moving hits use the planar distance test. Imported per-bone colliders
-            // must never push the rider or become a ground surface.
+            // Use one oriented traffic body, never imported per-bone shapes.
             created.tag = "Obstacle";
             foreach (var collider in created.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             foreach (var body in created.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
@@ -464,5 +493,6 @@ public class ObstaclePoolManager : MonoBehaviour
                 if (kvp.Key < allSlots.Length) ReturnToPool(allSlots[kvp.Key].type, kvp.Value);
         }
         activeObstacles.Clear();
+        moving.Clear();
     }
 }

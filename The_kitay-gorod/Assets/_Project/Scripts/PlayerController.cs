@@ -53,6 +53,7 @@ public class PlayerController : MonoBehaviour
     private AudioSource motorAudio;
 
     private float currentSpeed;
+    private Vector3 recoil;
     private float prevSpeed;
     private float verticalVelocity;
     private float currentStamina;
@@ -69,6 +70,7 @@ public class PlayerController : MonoBehaviour
     {
         controller = GetComponent<CharacterController>();
         controller.skinWidth = 0.02f;
+        if (ridingScooter) controller.radius = .285f;
 
         obstaclePool = FindFirstObjectByType<ObstaclePoolManager>();
 
@@ -101,6 +103,8 @@ public class PlayerController : MonoBehaviour
 
         SetupMotorAudio();
     }
+
+    BaseDistrict district;
 
     void Start()
     {
@@ -219,11 +223,13 @@ public class PlayerController : MonoBehaviour
         float bottom = controller.center.y - controller.height * .5f;
         transform.SetPositionAndRotation(floor + Vector3.up * (.05f - bottom), Quaternion.Euler(0, yaw, 0));
         currentSpeed = prevSpeed = verticalVelocity = 0;
+        recoil=Vector3.zero;
         controller.enabled = true;
     }
 
     public void TeleportToStart()
     {
+        recoil=Vector3.zero;
         if (controller != null) controller.enabled = false;
         transform.SetPositionAndRotation(initialSpawnPos, initialSpawnRot);
         currentSpeed = 0f;
@@ -264,6 +270,7 @@ public class PlayerController : MonoBehaviour
         if (Keyboard.current.fKey.wasPressedThisFrame)
         {
             isFlying = !isFlying;
+            recoil=Vector3.zero;
             verticalVelocity = 0f;
             currentSpeed = 0f;
         }
@@ -341,13 +348,36 @@ public class PlayerController : MonoBehaviour
             : deceleration;
 
         prevSpeed = Mathf.Abs(currentSpeed);
-        currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedChange * deltaTime);
+        // A held throttle must not cancel the first part of the rebound.
+        currentSpeed = recoil.sqrMagnitude>6.25f ? 0 :
+            Mathf.MoveTowards(currentSpeed, targetSpeed, speedChange * deltaTime);
 
         Vector3 before = transform.position;
-        controller.Move(
-            transform.forward * currentSpeed * deltaTime +
-            Vector3.up * verticalVelocity * deltaTime
-        );
+        // Substep scooter motion as well as traffic. A long frame must
+        // not let either one pass completely through a pedestrian.
+        int steps=Mathf.Max(1,Mathf.CeilToInt((Mathf.Abs(currentSpeed)+recoil.magnitude)*deltaTime/.32f));
+        float stepTime=deltaTime/steps;
+        for(int i=0;i<steps;i++)
+        {
+            const float drag=3.6f;
+            float decay=Mathf.Exp(-drag*stepTime);
+            controller.Move((transform.forward*currentSpeed+Vector3.up*verticalVelocity)*stepTime+
+                recoil*((1-decay)/drag));
+            recoil*=decay;
+            if(obstaclePool && obstaclePool.ResolveRider(controller,ridingScooter,currentSpeed,ref recoil))
+            {
+                if(recoil.sqrMagnitude>1) currentSpeed=0;
+                if(Time.time>=nextCollisionTime) TriggerObstaclePenalty();
+            }
+        }
+        if (!district) district=FindFirstObjectByType<BaseDistrict>();
+        if (district && !district.Contains(transform.position) && district.Contains(before))
+        {
+            controller.enabled=false;
+            transform.position=before;
+            controller.enabled=true;
+            currentSpeed=0;
+        }
         if (wheels != null) wheels.Roll(Vector3.Dot(transform.position - before, transform.forward));
 
         UpdateStand(controller.isGrounded && !hasThrottle && turnInput == 0f && Mathf.Abs(currentSpeed) < .05f, deltaTime);
@@ -359,15 +389,6 @@ public class PlayerController : MonoBehaviour
             humanAnim.SetTurnAmount(turnInput);
         }
 
-        CheckMovingObstacleCollision();
-    }
-
-    private void CheckMovingObstacleCollision()
-    {
-        if (isFlying || Time.time < nextCollisionTime || obstaclePool == null) return;
-
-        if (obstaclePool.CheckMovingObstacleHitPlayer(transform.position, controller.radius, 1.8f))
-            TriggerObstaclePenalty();
     }
 
     private void TriggerObstaclePenalty()
@@ -393,7 +414,9 @@ public class PlayerController : MonoBehaviour
 
         transform.Rotate(0f, turn * turnSpeed * deltaTime, 0f);
         float mult = Keyboard.current.leftShiftKey.isPressed ? 2.2f : 1f;
-        transform.position += (transform.forward * forward + Vector3.up * up) * debugFlySpeed * mult * deltaTime;
+        if (!district) district=FindFirstObjectByType<BaseDistrict>();
+        Vector3 next=transform.position+(transform.forward*forward+Vector3.up*up)*debugFlySpeed*mult*deltaTime;
+        if (!district || district.Contains(next)) transform.position=next;
     }
 
     void OnGUI()
