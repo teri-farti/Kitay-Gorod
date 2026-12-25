@@ -202,11 +202,24 @@ public class RouteLoader : MonoBehaviour
 
     IEnumerator LoadRoutes()
     {
+        string mode = DialogDatabase.Mode;
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        // Match the asynchronous Windows startup: let other Start methods finish first.
+        yield return null;
+        var folder = System.IO.Path.Combine(Application.streamingAssetsPath, "Shifts");
+        var files = System.IO.Directory.GetFiles(folder, "*.json");
+        if (files.Length == 0)
+        {
+            Debug.LogError("Missing Linux shift data in " + folder);
+            yield break;
+        }
+        var file = files[Random.Range(0, files.Length)];
+        var response = JsonUtility.FromJson<RoutesResponse>(System.IO.File.ReadAllText(file));
+#else
         const int maxAttempts = 10;
         RoutesResponse response = null;
         string lastError = "Сервер не ответил.";
 
-        string mode = DialogDatabase.Mode;
         for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
             using (UnityWebRequest request = UnityWebRequest.Get(serverUrl + "?mode=" + mode))
@@ -236,6 +249,7 @@ public class RouteLoader : MonoBehaviour
             yield break;
         }
 
+#endif
         if (IsPrepared)
         {
             if (!BindRoutes(response.routes)) yield break;

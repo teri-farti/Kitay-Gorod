@@ -6,9 +6,23 @@
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
 
-**Проект полностью готов.** Версия 2.1 доступна для Windows 10 и 11. Unity и Python отдельно устанавливать не нужно.
+**Проект полностью готов.** Версия 2.1 доступна для Windows 10/11 и Linux x86_64. Unity и Python отдельно устанавливать не нужно.
 
 **Project complete.** Ride a scooter through Moscow’s Kitay-Gorod district. Pick up a parcel at SPAR, follow the route through the side streets and reach the customer before the deadline. Deliveries pay for upgrades that carry over to the next shift.
+
+## Linux x86_64 · v2.1.0
+
+[Скачать для Linux / Download tar.gz](https://github.com/teri-farti/Kitay-Gorod/releases/download/v2.1.0/KitayGorod-2.1.0-Linux-x86_64.tar.gz)
+
+В каталоге со скачанным файлом выполните команды ниже. Игра распакуется в домашнюю папку. Для запуска не нужны `sudo`, Python или отдельный сервер. Нужен графический рабочий стол Linux x86_64 с драйвером видеокарты.
+
+```sh
+tar -xzf KitayGorod-2.1.0-Linux-x86_64.tar.gz -C "$HOME"
+cd "$HOME/Linux-2.1.0"
+./KitayGorod.x86_64
+```
+
+Extract the archive into your home directory and run the player as a regular user. Keep the data folder and shared libraries together with the executable. Linux selects one of 128 bundled route and traffic layouts at launch. Orders remain random and both dialogue modes work offline.
 
 ## Download v2.1.0 · Windows x64
 
@@ -189,6 +203,10 @@ The project separates visual presentation and physics from procedural world gene
 2. **Client (Unity):**
    - Open the project folder in **Unity Hub** using **Unity 6.3**
    - Load the main scene and press **Play** to fetch routes, dialogues and traffic from the local server
+
+### Release build (Linux x86_64, 2.1.0)
+
+Build MainStreet with Unity Linux Standalone Support (Mono, x86_64) to `The_kitay-gorod/Build/Release/Linux-2.1.0/KitayGorod.x86_64`. From the repository root run `python The_kitay-gorod_Python/package_linux.py`. This step is required to populate StreamingAssets with route data and preserve executable permissions in the tarball.
 
 ### Release build (Windows, 2.1.0)
 

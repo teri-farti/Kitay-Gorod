@@ -103,16 +103,23 @@ public static class DialogDatabase
         HasChoice = true;
         PlayerPrefs.SetInt(Preference,original ? 1 : 0);
         PlayerPrefs.Save();
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        yield break;
+#else
         string mode = Mode;
         using var request = UnityWebRequest.Get($"{ServerBaseUrl}/dialogs?mode={mode}");
         request.timeout = 3;
         yield return request.SendWebRequest();
         if (request.result == UnityWebRequest.Result.Success)
             SetPack(mode,JsonUtility.FromJson<AllDialogsPack>(request.downloadHandler.text));
+#endif
     }
 
     public static IEnumerator FetchRandomLine(string npc, string kind, Action<string, string> onResult)
     {
+#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
+        yield return null;
+#else
         string mode = Mode;
         onResult?.Invoke("...", "...");
         string url = $"{ServerBaseUrl}/dialog?mode={mode}&npc={UnityWebRequest.EscapeURL(npc)}&kind={UnityWebRequest.EscapeURL(kind)}";
@@ -133,6 +140,7 @@ public static class DialogDatabase
             }
         }
 
+#endif
         GetFallbackLine(npc, kind, out string fbRu, out string fbEn);
         onResult?.Invoke(fbRu, fbEn);
     }
