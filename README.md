@@ -5,6 +5,8 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat&logo=flask&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=flat&logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-333333?style=flat&logo=linux&logoColor=white)
+![v2.1.0](https://img.shields.io/badge/v2.1.0-brightgreen?style=flat)
 
 **Проект полностью готов.** Версия 2.1 доступна для Windows 10/11 и Linux x86_64. Unity и Python отдельно устанавливать не нужно.
 
